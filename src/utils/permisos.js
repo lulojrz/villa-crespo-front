@@ -25,15 +25,23 @@ export const ASIGNACIONES = {
 };
 
 /**
- * Normaliza cualquier variante de rol histórica o alternativa al estándar actual.
+ * Normaliza cualquier variante de rol (con espacios, tildes, minúsculas o abreviaturas) al estándar actual.
  */
 export const normalizarRol = (rol) => {
-  if (!rol) return ROLES.PUBLICADOR;
-  const r = String(rol).trim().toUpperCase();
-  if (r === ROLES.ANCIANO) return ROLES.ANCIANO;
-  if (r === ROLES.SIERVO_MINISTERIAL) return ROLES.SIERVO_MINISTERIAL;
-  if (r === ROLES.PRECURSOR_REGULAR) return ROLES.PRECURSOR_REGULAR;
-  if (r === ROLES.PUBLICADOR) return ROLES.PUBLICADOR;
+  if (!rol || rol === 'undefined' || rol === 'null') return ROLES.PUBLICADOR;
+
+  const r = String(rol)
+    .trim()
+    .toUpperCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[\s-]+/g, '_');
+
+  if (r === 'ANCIANO' || r === 'ANC') return ROLES.ANCIANO;
+  if (r === 'SIERVO_MINISTERIAL' || r === 'SIERVO' || r === 'SM') return ROLES.SIERVO_MINISTERIAL;
+  if (r === 'PRECURSOR_REGULAR' || r === 'PRECURSOR' || r === 'PR') return ROLES.PRECURSOR_REGULAR;
+  if (r === 'PUBLICADOR' || r === 'PUB') return ROLES.PUBLICADOR;
+
   return ROLES.PUBLICADOR;
 };
 
@@ -46,12 +54,19 @@ export const esPublicador = (rol) => normalizarRol(rol) === ROLES.PUBLICADOR;
  * Normaliza cualquier variante de asignación.
  */
 export const normalizarAsignacion = (asig) => {
-  if (!asig) return '';
-  const a = String(asig).trim().toLowerCase();
-  if (a === 'publica' || a === 'pública') return ASIGNACIONES.PUBLICA;
-  if (a === 'soporte') return ASIGNACIONES.SOPORTE;
-  if (a === 'territorios' || a.startsWith('territorio')) return ASIGNACIONES.TERRITORIOS;
-  if (a === 'servicio' || a.startsWith('servicio')) return ASIGNACIONES.SERVICIO;
+  if (!asig || asig === 'undefined' || asig === 'null') return '';
+
+  const a = String(asig)
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+  if (a.includes('publica')) return ASIGNACIONES.PUBLICA;
+  if (a.includes('soporte')) return ASIGNACIONES.SOPORTE;
+  if (a.startsWith('territorio')) return ASIGNACIONES.TERRITORIOS;
+  if (a.startsWith('servicio')) return ASIGNACIONES.SERVICIO;
+
   return a;
 };
 
@@ -64,7 +79,12 @@ export const puedeAdministrar = (rol, asignacion) => {
   if (!esLider) return false;
 
   const a = normalizarAsignacion(asignacion);
-  return [ASIGNACIONES.PUBLICA, ASIGNACIONES.SOPORTE, ASIGNACIONES.TERRITORIOS, ASIGNACIONES.SERVICIO].includes(a);
+  return [
+    ASIGNACIONES.PUBLICA,
+    ASIGNACIONES.SOPORTE,
+    ASIGNACIONES.TERRITORIOS,
+    ASIGNACIONES.SERVICIO
+  ].includes(a);
 };
 
 /**
