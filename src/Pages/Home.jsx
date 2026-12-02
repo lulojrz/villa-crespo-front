@@ -1,6 +1,7 @@
 import React, { useContext } from 'react'
 import Header from '../Components/Header'
 import { NumerosContext } from '../context/NumerosContext'
+import { useAuth } from '../context/AuthContext'
 import {
   esAnciano,
   esSiervoMinisterial,
@@ -11,20 +12,19 @@ import {
 import { Link } from 'react-router-dom'
 
 const Home = () => {
-  const { isAuthenticated, abrirBuscador, usuario: usuarioCtx } = useContext(NumerosContext)
+  const { isAuthenticated, abrirBuscador } = useContext(NumerosContext)
+  const { currentUser } = useAuth()
 
-  // Prioriza datos del contexto si existen, sino lee de localStorage
-  const usuarioNombre = usuarioCtx?.usuario || localStorage.getItem('usuario') || 'Usuario';
-  const privilegio = usuarioCtx?.privilegio || localStorage.getItem('privilegio') || 'PUBLICADOR';
-  const asignacionRaw = usuarioCtx?.asignacion ?? localStorage.getItem('asignacion') ?? '';
-  const asignacion = (asignacionRaw && asignacionRaw !== 'null' && asignacionRaw !== 'undefined') ? asignacionRaw : '';
+  const usuarioNombre = currentUser?.nombre || currentUser?.usuario || 'Usuario';
+  const privilegio = currentUser?.privilegio || 'PUBLICADOR';
+  const asignacion = currentUser?.asignacion || '';
 
   const isSMAorANC = esAnciano(privilegio) || esSiervoMinisterial(privilegio);
   const tieneAccesoAdmin = puedeAdministrar(privilegio, asignacion);
 
   return (
     <>
-      <Header></Header>
+      <Header />
       <main className="min-vh-100 bg-body-tertiary pb-5">
         {!isAuthenticated ? (
           <div className="container py-5 mt-5 text-center">
@@ -210,9 +210,6 @@ const Home = () => {
                   <span className="badge bg-light text-secondary rounded-pill" style={{ fontSize: '0.7rem' }}>Próximamente</span>
                 </div>
               </div>
-
-
-             
 
               {/* Botón Administración (visible solo si tiene rol y asignación válidos) */}
               {tieneAccesoAdmin && (

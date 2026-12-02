@@ -1,5 +1,6 @@
 import React, { useContext, useState, useEffect } from 'react'
 import { NumerosContext } from '../context/NumerosContext'
+import { useAuth } from '../context/AuthContext'
 import FormularioAgregar from '../Components/FormularioAgregar.jsx'
 import ListaNumeros from '../Components/ListaNumeros.jsx'
 import MisLlamados from '../Components/MisLlamados.jsx'
@@ -7,7 +8,6 @@ import PorEliminar from '../Components/PorEliminar.jsx'
 import TerritoriosPersonales from '../Components/TerritoriosPersonales.jsx'
 import GestionPuntos from '../Components/GestionPuntos.jsx'
 import GestionPlantillas from '../Components/GestionPlantillas.jsx'
-import GestionTurnos from '../Components/GestionTurnos.jsx'
 import GenerarTurnos from '../Components/GenerarTurnos.jsx'
 import GestionReportes from '../Components/GestionReportes.jsx'
 import MisTurnosPublicos from '../Components/MisTurnosPublicos.jsx'
@@ -21,12 +21,13 @@ import {
     puedeAdministrarTelefonica,
     puedeAdministrarEdificios,
     puedeAdministrarTodo,
-    puedeAdministrarUsuarios,
-    normalizarRol
+    puedeAdministrarUsuarios
 } from '../utils/permisos'
 
 const Admin = () => {
-  const { numeros, authFetch } = useContext(NumerosContext)
+  const { numeros } = useContext(NumerosContext)
+  const { currentUser } = useAuth()
+
   const numerosContestados = numeros.filter(numero => numero.contesta);
   const [clickeditar, setClickeditar] = useState(false)
   const [clickagregar, setClickagregar] = useState(false)
@@ -34,8 +35,8 @@ const Admin = () => {
   const [clickReservas, setClickReservas] = useState(false)
   const [clickPorEliminar, setClickPorEliminar] = useState(false)
 
-  const [privilegio, setPrivilegio] = useState(() => localStorage.getItem('privilegio') || '')
-  const [asignacion, setAsignacion] = useState(() => localStorage.getItem('asignacion') || '')
+  const privilegio = currentUser?.privilegio || ''
+  const asignacion = currentUser?.asignacion || ''
 
   const isTelefonicaAdmin = puedeAdministrarTelefonica(privilegio, asignacion)
   const isPublicaAdmin = puedeAdministrarPublica(privilegio, asignacion)
@@ -53,27 +54,12 @@ const Admin = () => {
 
   const [subTabPublica, setSubTabPublica] = useState('generar')
 
+  // Asegura que si currentUser termina de sincronizarse después, seleccione la pestaña correcta
   useEffect(() => {
-    const fetchPrivilegio = async () => {
-      try {
-        const response = await authFetch(`${import.meta.env.VITE_API_URL}/usuarios`);
-        const data = await response.json();
-        const loggedInUsername = localStorage.getItem('usuario');
-        const currentUser = data.find(u => u.usuario === loggedInUsername);
-        if (currentUser) {
-          const nuevoPriv = normalizarRol(currentUser.privilegio);
-          const nuevaAsig = currentUser.asignacion || '';
-          localStorage.setItem('asignacion', nuevaAsig);
-          localStorage.setItem('privilegio', nuevoPriv);
-          setPrivilegio(nuevoPriv);
-          setAsignacion(nuevaAsig);
-        }
-      } catch (error) {
-        console.error("Error al refrescar datos del usuario:", error);
-      }
-    };
-    fetchPrivilegio();
-  }, [authFetch]);
+    if (isPublicaAdmin && !isTelefonicaAdmin && tabActiva === 'telefonica') {
+      setTabActiva('publica');
+    }
+  }, [isPublicaAdmin, isTelefonicaAdmin, tabActiva]);
 
   return (
     <div className='container my-5'> 
