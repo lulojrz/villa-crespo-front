@@ -6,11 +6,16 @@ import { normalizarRol, normalizarAsignacion } from '../utils/permisos'
 
 export const AuthContext = createContext()
 
-const isTokenValid = (token) => {
-    if (!token) return false;
+const isTokenValid = (rawToken) => {
+    if (!rawToken) return false;
+    const token = String(rawToken).replace(/^Bearer\s+/i, '').trim();
+    const parts = token.split('.');
+    if (parts.length !== 3) return Boolean(token);
+
     try {
-        const payloadBase64 = token.split('.')[1];
-        const payload = JSON.parse(atob(payloadBase64));
+        // Soporta Base64URL estándar de JWT (- y _)
+        const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+        const payload = JSON.parse(atob(base64));
         if (!payload.exp) return true;
         return payload.exp * 1000 > Date.now();
     } catch {
@@ -60,7 +65,6 @@ export const AuthProvider = ({ children }) => {
     const [isDoorOpening, setIsDoorOpening] = useState(false)
 
     const logout = useCallback(() => {
-        // Limpia tanto las claves nuevas como cualquier clave vieja que haya quedado
         [
             'token', 'userData', 'isAuth', 'usuario', 'nombre', 'apellido',
             'usuarioId', 'asignacion', 'privilegio', 'grupo_servicio', 'habilitacionPublica'
@@ -71,7 +75,6 @@ export const AuthProvider = ({ children }) => {
         navigate('/login');
     }, [navigate, setIsAuth]);
 
-    // Sincroniza el usuario con el backend si existe /auth/me (evita roles desactualizados)
     const sincronizarUsuario = useCallback(async (token) => {
         try {
             const res = await fetch(`${import.meta.env.VITE_API_URL}/auth/me`, {
@@ -161,23 +164,30 @@ export const AuthProvider = ({ children }) => {
             }
 
             const responseData = await res.json();
+            const tokenRecibido = responseData?.token || responseData?.accessToken || responseData?.jwt;
 
-            if (responseData && responseData.token && responseData.usuario) {
-                const userData = construirUserData(responseData);
+            if (tokenRecibido) {
+                const cleanToken = String(tokenRecibido).replace(/^Bearer\s+/i, '').trim();
+                const userData = construirUserData({
+                    ...responseData,
+                    usuario: responseData.usuario || cleanUser
+                });
 
                 setErrors({});
                 setIsAuth(true);
                 setCurrentUser(userData);
 
-                localStorage.setItem('token', responseData.token);
+                localStorage.setItem('token', cleanToken);
                 localStorage.setItem('userData', JSON.stringify(userData));
 
-                // Iniciar animación de puerta
                 setIsDoorOpening(true);
                 setTimeout(() => {
                     setIsDoorOpening(false);
                     navigate('/');
                 }, 2500);
+            } else {
+                console.error('El backend respondió 200 OK pero no vino el campo token:', responseData);
+                Swal.fire('Error', 'La respuesta del servidor no incluyó el token de sesión.', 'error');
             }
 
         } catch (err) {
