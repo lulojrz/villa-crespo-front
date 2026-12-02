@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { useNavigate } from 'react-router'
 import { NumerosContext } from './NumerosContext.jsx'
 import Swal from 'sweetalert2'
-import { normalizarRol } from '../utils/permisos'
+import { normalizarRol, normalizarAsignacion } from '../utils/permisos'
 
 export const AuthContext = createContext()
 
@@ -32,6 +32,8 @@ export const AuthProvider = ({ children }) => {
         localStorage.removeItem('token');
         localStorage.removeItem('isAuth');
         localStorage.removeItem('usuario');
+        localStorage.removeItem('nombre');
+        localStorage.removeItem('apellido');
         localStorage.removeItem('usuarioId');
         localStorage.removeItem('asignacion');
         localStorage.removeItem('privilegio');
@@ -78,7 +80,7 @@ export const AuthProvider = ({ children }) => {
                 headers: {
                     'Content-Type': 'application/json'
                 },
-                body: JSON.stringify({ username: cleanUser, password: cleanPassword })
+                body: JSON.stringify({ usuario: cleanUser, contrasena: cleanPassword })
             });
 
             if (!res.ok) {
@@ -120,15 +122,27 @@ export const AuthProvider = ({ children }) => {
                 localStorage.setItem('isAuth', 'true');
                 localStorage.setItem('usuario', responseData.usuario);
 
+                if (responseData.nombre) localStorage.setItem('nombre', responseData.nombre);
+                if (responseData.apellido) localStorage.setItem('apellido', responseData.apellido);
+
                 if (responseData.id) {
                     localStorage.setItem('usuarioId', responseData.id);
                 } else {
                     localStorage.removeItem('usuarioId');
                 }
 
-                localStorage.setItem('asignacion', responseData.asignacion || '');
-                localStorage.setItem('privilegio', normalizarRol(responseData.privilegio));
-                localStorage.setItem('grupo_servicio', responseData.grupo_servicio ?? responseData.grupo ?? '');
+                // Extrae privilegio y asignación aunque vengan como string o como objeto
+                const rawPrivilegio = typeof responseData.privilegio === 'object' && responseData.privilegio !== null
+                    ? (responseData.privilegio.nombre || responseData.privilegio.tipo || '')
+                    : (responseData.privilegio ?? responseData.rol ?? '');
+
+                const rawAsignacion = typeof responseData.asignacion === 'object' && responseData.asignacion !== null
+                    ? (responseData.asignacion.nombre || '')
+                    : (responseData.asignacion ?? '');
+
+                localStorage.setItem('asignacion', normalizarAsignacion(rawAsignacion));
+                localStorage.setItem('privilegio', normalizarRol(rawPrivilegio));
+                localStorage.setItem('grupo_servicio', responseData.grupoServicio ?? responseData.grupo_servicio ?? responseData.grupo ?? '');
                 localStorage.setItem(
                     'habilitacionPublica',
                     String(responseData.habilitacionPublica === true || responseData.habilitacionPublica === 'true')
