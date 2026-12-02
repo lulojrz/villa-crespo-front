@@ -52,13 +52,7 @@ function App() {
             <RutasProtegidas isAuthenticated={isAuthenticated}><CambiarContrasena /></RutasProtegidas>
           } />
           
-          <Route path='/experiencias' element={
-            <RutasProtegidas isAuthenticated={isAuthenticated}><Experiencias /></RutasProtegidas>
-          } />
-
-          <Route path='/campanas' element={
-            <RutasProtegidas isAuthenticated={isAuthenticated}><Campanas /></RutasProtegidas>
-          } />
+         
 
           <Route path='/predicacion' element={
             <RutasProtegidas isAuthenticated={isAuthenticated}><PredicacionPublica /></RutasProtegidas>
