@@ -1,4 +1,4 @@
-﻿import React, { createContext, useState, useEffect, useCallback } from 'react'
+﻿import React, { createContext, useState, useEffect, useCallback, useMemo } from 'react'
 import Swal from 'sweetalert2'
 
 export const NumerosContext = createContext()
@@ -34,8 +34,8 @@ export const NumerosProvider = ({ children }) => {
 
     // Estado del Buscador Inteligente Global
     const [isSearchOpen, setIsSearchOpen] = useState(false);
-    const abrirBuscador = () => setIsSearchOpen(true);
-    const cerrarBuscador = () => setIsSearchOpen(false);
+    const abrirBuscador = useCallback(() => setIsSearchOpen(true), []);
+    const cerrarBuscador = useCallback(() => setIsSearchOpen(false), []);
 
     // Territorios en caché global
     const [territorios, setTerritorios] = useState([]);
@@ -43,7 +43,7 @@ export const NumerosProvider = ({ children }) => {
 
     const api = `${import.meta.env.VITE_API_URL}`;
 
-    // Fetch autenticado con JWT (reemplaza credentials: 'include')
+    // Fetch autenticado con JWT
     const authFetch = useCallback(async (url, options = {}) => {
         const token = localStorage.getItem('token');
         const headers = {
@@ -55,8 +55,11 @@ export const NumerosProvider = ({ children }) => {
         const response = await fetch(url, { ...options, headers });
 
         if (response.status === 401) {
-            localStorage.removeItem('token');
-            localStorage.removeItem('isAuth');
+            [
+                'token', 'isAuth', 'usuario', 'nombre', 'apellido',
+                'usuarioId', 'asignacion', 'privilegio', 'grupo_servicio', 'habilitacionPublica'
+            ].forEach(key => localStorage.removeItem(key));
+
             setIsAuth(false);
             if (window.location.pathname !== '/login') {
                 window.location.href = '/login';
@@ -96,7 +99,7 @@ export const NumerosProvider = ({ children }) => {
         return () => window.removeEventListener('keydown', handleGlobalKeyDown);
     }, []);
 
-    const Toast = Swal.mixin({
+    const Toast = useMemo(() => Swal.mixin({
         toast: true,
         position: 'top-end',
         showConfirmButton: false,
@@ -106,9 +109,9 @@ export const NumerosProvider = ({ children }) => {
             toast.onmouseenter = Swal.stopTimer;
             toast.onmouseleave = Swal.resumeTimer;
         }
-    });
+    }), []);
 
-    const cargarTerritorios = async (force = false) => {
+    const cargarTerritorios = useCallback(async (force = false) => {
         if (!force && territorios.length > 0) return territorios;
         setLoadingTerritorios(true);
         try {
@@ -123,7 +126,7 @@ export const NumerosProvider = ({ children }) => {
             setLoadingTerritorios(false);
         }
         return [];
-    };
+    }, [api, authFetch, territorios]);
 
     const cargarProductos = useCallback(async () => {
         setLoading(true);
@@ -173,37 +176,39 @@ export const NumerosProvider = ({ children }) => {
         }
     };
 
-    const productosFiltrados = numeros.filter((num) => {
-        const matchesDireccion = num?.direccion?.toLowerCase().includes(busqueda.toLowerCase()) ?? false;
-        const matchesTerritorio = filtroTerritorio === "" || (num?.territorio && num.territorio.toString().toLowerCase() === filtroTerritorio.toLowerCase());
-        const matchesEdificio = filtroEdificio === "" || (num?.edificio && num.edificio.toString().toLowerCase() === filtroEdificio.toLowerCase());
+    const productosFiltrados = useMemo(() => {
+        return numeros.filter((num) => {
+            const matchesDireccion = num?.direccion?.toLowerCase().includes(busqueda.toLowerCase()) ?? false;
+            const matchesTerritorio = filtroTerritorio === "" || (num?.territorio && num.territorio.toString().toLowerCase() === filtroTerritorio.toLowerCase());
+            const matchesEdificio = filtroEdificio === "" || (num?.edificio && num.edificio.toString().toLowerCase() === filtroEdificio.toLowerCase());
 
-        let matchesReservado = true;
-        if (filtroReservado === "si") matchesReservado = num?.reservado === true;
-        if (filtroReservado === "no") matchesReservado = num?.reservado === false;
+            let matchesReservado = true;
+            if (filtroReservado === "si") matchesReservado = num?.reservado === true;
+            if (filtroReservado === "no") matchesReservado = num?.reservado === false;
 
-        let matchesFecha = true;
-        if (filtroFechaDesde || filtroFechaHasta) {
-            if (!num.ultimaFecha) {
-                matchesFecha = false;
-            } else {
-                const fechaNum = num.ultimaFecha.slice(0, 10);
-                if (filtroFechaDesde && fechaNum < filtroFechaDesde) matchesFecha = false;
-                if (filtroFechaHasta && fechaNum > filtroFechaHasta) matchesFecha = false;
+            let matchesFecha = true;
+            if (filtroFechaDesde || filtroFechaHasta) {
+                if (!num.ultimaFecha) {
+                    matchesFecha = false;
+                } else {
+                    const fechaNum = num.ultimaFecha.slice(0, 10);
+                    if (filtroFechaDesde && fechaNum < filtroFechaDesde) matchesFecha = false;
+                    if (filtroFechaHasta && fechaNum > filtroFechaHasta) matchesFecha = false;
+                }
             }
-        }
 
-        return matchesDireccion && matchesTerritorio && matchesEdificio && matchesReservado && matchesFecha;
-    }).sort((a, b) => {
-        const terrA = String(a.territorio || '');
-        const terrB = String(b.territorio || '');
-        const diffTerr = terrA.localeCompare(terrB, undefined, { numeric: true, sensitivity: 'base' });
-        if (diffTerr !== 0) return diffTerr;
+            return matchesDireccion && matchesTerritorio && matchesEdificio && matchesReservado && matchesFecha;
+        }).sort((a, b) => {
+            const terrA = String(a.territorio || '');
+            const terrB = String(b.territorio || '');
+            const diffTerr = terrA.localeCompare(terrB, undefined, { numeric: true, sensitivity: 'base' });
+            if (diffTerr !== 0) return diffTerr;
 
-        const edificioA = String(a.edificio || '');
-        const edificioB = String(b.edificio || '');
-        return edificioA.localeCompare(edificioB, undefined, { numeric: true, sensitivity: 'base' });
-    });
+            const edificioA = String(a.edificio || '');
+            const edificioB = String(b.edificio || '');
+            return edificioA.localeCompare(edificioB, undefined, { numeric: true, sensitivity: 'base' });
+        });
+    }, [numeros, busqueda, filtroTerritorio, filtroEdificio, filtroReservado, filtroFechaDesde, filtroFechaHasta]);
 
     const eliminarNumero = async (id) => {
         const result = await Swal.fire({

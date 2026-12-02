@@ -6,7 +6,6 @@ import { normalizarRol, normalizarAsignacion } from '../utils/permisos'
 
 export const AuthContext = createContext()
 
-// Verifica si el JWT existe y su campo "exp" aún no venció
 const isTokenValid = (token) => {
     if (!token) return false;
     try {
@@ -19,9 +18,41 @@ const isTokenValid = (token) => {
     }
 };
 
+const construirUserData = (data) => {
+    if (!data) return null;
+
+    const rawPrivilegio = typeof data.privilegio === 'object' && data.privilegio !== null
+        ? (data.privilegio.nombre || data.privilegio.tipo || '')
+        : (data.privilegio ?? data.rol ?? '');
+
+    const rawAsignacion = typeof data.asignacion === 'object' && data.asignacion !== null
+        ? (data.asignacion.nombre || '')
+        : (data.asignacion ?? '');
+
+    return {
+        id: data.id ?? null,
+        usuario: data.usuario ?? '',
+        nombre: data.nombre ?? '',
+        apellido: data.apellido ?? '',
+        privilegio: normalizarRol(rawPrivilegio),
+        asignacion: normalizarAsignacion(rawAsignacion),
+        grupoServicio: data.grupoServicio ?? data.grupo_servicio ?? data.grupo ?? '',
+        habilitacionPublica: data.habilitacionPublica === true || data.habilitacionPublica === 'true'
+    };
+};
+
 export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState('')
     const [password, setPassword] = useState('')
+    const [currentUser, setCurrentUser] = useState(() => {
+        try {
+            const saved = localStorage.getItem('userData');
+            return saved ? JSON.parse(saved) : null;
+        } catch {
+            return null;
+        }
+    });
+
     const { setIsAuth } = useContext(NumerosContext)
     const navigate = useNavigate()
     const [isLoading, setIsLoading] = useState(false)
@@ -29,32 +60,48 @@ export const AuthProvider = ({ children }) => {
     const [isDoorOpening, setIsDoorOpening] = useState(false)
 
     const logout = useCallback(() => {
-        localStorage.removeItem('token');
-        localStorage.removeItem('isAuth');
-        localStorage.removeItem('usuario');
-        localStorage.removeItem('nombre');
-        localStorage.removeItem('apellido');
-        localStorage.removeItem('usuarioId');
-        localStorage.removeItem('asignacion');
-        localStorage.removeItem('privilegio');
-        localStorage.removeItem('grupo_servicio');
-        localStorage.removeItem('habilitacionPublica');
+        // Limpia tanto las claves nuevas como cualquier clave vieja que haya quedado
+        [
+            'token', 'userData', 'isAuth', 'usuario', 'nombre', 'apellido',
+            'usuarioId', 'asignacion', 'privilegio', 'grupo_servicio', 'habilitacionPublica'
+        ].forEach(key => localStorage.removeItem(key));
+
+        setCurrentUser(null);
         setIsAuth(false);
         navigate('/login');
     }, [navigate, setIsAuth]);
+
+    // Sincroniza el usuario con el backend si existe /auth/me (evita roles desactualizados)
+    const sincronizarUsuario = useCallback(async (token) => {
+        try {
+            const res = await fetch(`${import.meta.env.VITE_API_URL}/auth/me`, {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            if (res.ok) {
+                const freshData = await res.json();
+                const userData = construirUserData(freshData);
+                localStorage.setItem('userData', JSON.stringify(userData));
+                setCurrentUser(userData);
+            } else if (res.status === 401) {
+                logout();
+            }
+        } catch {
+            // Si /auth/me todavía no existe en el backend, mantiene el userData actual
+        }
+    }, [logout]);
 
     useEffect(() => {
         const token = localStorage.getItem('token');
         if (isTokenValid(token)) {
             setIsAuth(true);
+            sincronizarUsuario(token);
             if (window.location.pathname === '/login') {
                 navigate('/');
             }
-        } else if (token || localStorage.getItem('isAuth') === 'true') {
-            // Si había un token vencido o sesión vieja, limpiamos todo
+        } else if (token || localStorage.getItem('userData') || localStorage.getItem('isAuth') === 'true') {
             logout();
         }
-    }, [navigate, setIsAuth, logout]);
+    }, [navigate, setIsAuth, logout, sincronizarUsuario]);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -116,37 +163,14 @@ export const AuthProvider = ({ children }) => {
             const responseData = await res.json();
 
             if (responseData && responseData.token && responseData.usuario) {
+                const userData = construirUserData(responseData);
+
                 setErrors({});
                 setIsAuth(true);
+                setCurrentUser(userData);
+
                 localStorage.setItem('token', responseData.token);
-                localStorage.setItem('isAuth', 'true');
-                localStorage.setItem('usuario', responseData.usuario);
-
-                if (responseData.nombre) localStorage.setItem('nombre', responseData.nombre);
-                if (responseData.apellido) localStorage.setItem('apellido', responseData.apellido);
-
-                if (responseData.id) {
-                    localStorage.setItem('usuarioId', responseData.id);
-                } else {
-                    localStorage.removeItem('usuarioId');
-                }
-
-                // Extrae privilegio y asignación aunque vengan como string o como objeto
-                const rawPrivilegio = typeof responseData.privilegio === 'object' && responseData.privilegio !== null
-                    ? (responseData.privilegio.nombre || responseData.privilegio.tipo || '')
-                    : (responseData.privilegio ?? responseData.rol ?? '');
-
-                const rawAsignacion = typeof responseData.asignacion === 'object' && responseData.asignacion !== null
-                    ? (responseData.asignacion.nombre || '')
-                    : (responseData.asignacion ?? '');
-
-                localStorage.setItem('asignacion', normalizarAsignacion(rawAsignacion));
-                localStorage.setItem('privilegio', normalizarRol(rawPrivilegio));
-                localStorage.setItem('grupo_servicio', responseData.grupoServicio ?? responseData.grupo_servicio ?? responseData.grupo ?? '');
-                localStorage.setItem(
-                    'habilitacionPublica',
-                    String(responseData.habilitacionPublica === true || responseData.habilitacionPublica === 'true')
-                );
+                localStorage.setItem('userData', JSON.stringify(userData));
 
                 // Iniciar animación de puerta
                 setIsDoorOpening(true);
@@ -172,6 +196,7 @@ export const AuthProvider = ({ children }) => {
         <AuthContext.Provider value={{
             user, setUser,
             password, setPassword,
+            currentUser,
             errors, setErrors,
             isLoading,
             isDoorOpening,
