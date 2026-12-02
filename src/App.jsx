@@ -15,8 +15,7 @@ import Login from './Pages/Login'
 const Admin = lazy(() => import('./Pages/Admin'))
 const AdminUsuarios = lazy(() => import('./Pages/AdminUsuarios'))
 const CambiarContrasena = lazy(() => import('./Pages/CambiarContrasena'))
-const Experiencias = lazy(() => import('./Pages/Experiencias'))
-const Campanas = lazy(() => import('./Pages/Campanas'))
+
 const PredicacionPublica = lazy(() => import('./Pages/PredicacionPublica'))
 const PredicacionEdificios = lazy(() => import('./Pages/PredicacionEdificios'))
 const MisRevisitas = lazy(() => import('./Pages/MisRevisitas'))
