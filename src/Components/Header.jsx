@@ -1,17 +1,16 @@
 import React, { useContext, useState, useEffect } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { NumerosContext } from '../context/NumerosContext'
+import { useAuth } from '../context/AuthContext'
 import { obtenerColaPendiente } from '../utils/offlineSync'
-import { obtenerNombreRol, obtenerNombreAsignacion } from '../utils/permisos'
+import { obtenerNombreRol, obtenerNombreAsignacion, puedeAdministrar } from '../utils/permisos'
 
 const Header = () => {
-  const { isAuthenticated, setIsAuth, theme, setTheme, abrirBuscador } = useContext(NumerosContext);
-  const navigate = useNavigate();
+  const { isAuthenticated, theme, setTheme, abrirBuscador, authFetch } = useContext(NumerosContext);
+  const { currentUser, logout } = useAuth();
 
   const handleLogout = () => {
-    localStorage.clear();
-    setIsAuth(false);
-    navigate('/');
+    logout();
   };
 
   const [usuarios, setUsuarios] = useState([]);
@@ -54,21 +53,19 @@ const Header = () => {
   }, []);
 
   useEffect(() => {
-    if (showContacto && usuarios.length === 0) {
+    if (showContacto && isAuthenticated && usuarios.length === 0) {
       const fetchUsuarios = async () => {
         try {
-          const res = await fetch(`${import.meta.env.VITE_API_URL}/usuarios`, { credentials: 'include' });
-          if (res.ok) {
-            const data = await res.json();
-            setUsuarios(data);
-          }
+          const res = await authFetch(`${import.meta.env.VITE_API_URL}/usuarios`);
+          const data = await res.json();
+          setUsuarios(data);
         } catch (e) {
           console.error(e);
         }
       };
       fetchUsuarios();
     }
-  }, [showContacto]);
+  }, [showContacto, isAuthenticated, usuarios.length, authFetch]);
 
   const contactosServicio = usuarios.filter(u => {
     const asig = (u.asignacion || '').trim().toLowerCase();
@@ -85,7 +82,9 @@ const Header = () => {
     return asig === 'publica' || asig === 'pública';
   });
 
-    return (
+  const tieneAccesoAdmin = puedeAdministrar(currentUser);
+
+  return (
     <>
       <nav className="navbar navbar-expand-lg bg-body shadow-sm mx-auto mt-3 px-3 py-2 border-0" style={{ maxWidth: '900px', borderRadius: '1rem', transition: 'background-color 0.3s ease' }}>
         <div className="container-fluid px-2"> 
@@ -112,16 +111,20 @@ const Header = () => {
                         <span className="d-none d-sm-inline">Sincronizando ({colaCount})</span>
                     </span>
                 ) : null}
-                <button
-                    type="button"
-                    className="btn btn-sm btn-outline-secondary rounded-pill px-2 px-md-3 py-1 d-flex align-items-center gap-2 border shadow-none"
-                    onClick={abrirBuscador}
-                    title="Buscar calle, edificio o territorio (Ctrl+K)"
-                >
-                    <i className="bi bi-search text-primary"></i>
-                    <span className="d-none d-md-inline text-body-secondary small">Buscar...</span>
-                    <span className="badge bg-body-secondary text-body-tertiary border d-none d-md-inline" style={{ fontSize: '0.65rem' }}>Ctrl+K</span>
-                </button>
+
+                {/* Buscador solo visible cuando inició sesión */}
+                {isAuthenticated && (
+                    <button
+                        type="button"
+                        className="btn btn-sm btn-outline-secondary rounded-pill px-2 px-md-3 py-1 d-flex align-items-center gap-2 border shadow-none"
+                        onClick={abrirBuscador}
+                        title="Buscar calle, edificio o territorio (Ctrl+K)"
+                    >
+                        <i className="bi bi-search text-primary"></i>
+                        <span className="d-none d-md-inline text-body-secondary small">Buscar...</span>
+                        <span className="badge bg-body-secondary text-body-tertiary border d-none d-md-inline" style={{ fontSize: '0.65rem' }}>Ctrl+K</span>
+                    </button>
+                )}
 
                 <button 
                     className="btn btn-sm btn-outline-secondary rounded-circle" 
@@ -153,25 +156,29 @@ const Header = () => {
                                     <i className="bi bi-house text-primary"></i> Inicio
                                 </Link>
                             </li>
-                            <li className="nav-item">
-                                <Link className="nav-link fw-semibold text-body d-flex align-items-center justify-content-center gap-2" to={'/admin'}>
-                                    <i className="bi bi-gear-fill text-primary"></i> Administración
-                                </Link>
-                            </li>
+                            {tieneAccesoAdmin && (
+                                <li className="nav-item">
+                                    <Link className="nav-link fw-semibold text-body d-flex align-items-center justify-content-center gap-2" to={'/admin'}>
+                                        <i className="bi bi-gear-fill text-primary"></i> Administración
+                                    </Link>
+                                </li>
+                            )}
                             <li className="nav-item dropdown">
                                 <a className="nav-link fw-semibold text-body d-flex align-items-center justify-content-center gap-2 dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                                     <i className="bi bi-person text-primary"></i> Perfil
                                 </a>
                                 <ul className="dropdown-menu dropdown-menu-end border-0 shadow-sm rounded-3 mt-2 p-0 overflow-hidden" style={{ minWidth: '220px' }}>
                                     <li className="px-3 py-2 border-bottom bg-body-tertiary">
-                                        <div className="fw-bold text-body text-truncate">{localStorage.getItem('usuario') || 'Usuario'}</div>
+                                        <div className="fw-bold text-body text-truncate">
+                                            {currentUser?.usuario || 'Usuario'}
+                                        </div>
                                         <div className="d-flex flex-wrap gap-1 mt-1">
                                             <span className="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25" style={{ fontSize: '0.7rem' }}>
-                                                {obtenerNombreRol(localStorage.getItem('privilegio'))}
+                                                {obtenerNombreRol(currentUser?.privilegio)}
                                             </span>
-                                            {localStorage.getItem('asignacion') && (
+                                            {currentUser?.asignacion && (
                                                 <span className="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25" style={{ fontSize: '0.7rem' }}>
-                                                    {obtenerNombreAsignacion(localStorage.getItem('asignacion'))}
+                                                    {obtenerNombreAsignacion(currentUser.asignacion)}
                                                 </span>
                                             )}
                                         </div>

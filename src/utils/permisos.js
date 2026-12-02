@@ -62,6 +62,10 @@ export const normalizarAsignacion = (asig) => {
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
 
+  if (a === 'ninguna' || a === 'ninguno' || a === 'sin asignacion' || a === 'sin_asignacion' || a === '-') {
+    return '';
+  }
+
   if (a.includes('publica')) return ASIGNACIONES.PUBLICA;
   if (a.includes('soporte')) return ASIGNACIONES.SOPORTE;
   if (a.startsWith('territorio')) return ASIGNACIONES.TERRITORIOS;
@@ -71,14 +75,28 @@ export const normalizarAsignacion = (asig) => {
 };
 
 /**
+ * Helper interno: permite llamar a los permisos tanto con (rol, asignacion) como con ({ privilegio, asignacion })
+ */
+const extraerCredenciales = (rolOUsuario, asignacion) => {
+  if (rolOUsuario && typeof rolOUsuario === 'object') {
+    return {
+      rol: rolOUsuario.privilegio ?? rolOUsuario.rol ?? '',
+      asig: rolOUsuario.asignacion ?? ''
+    };
+  }
+  return { rol: rolOUsuario, asig: asignacion };
+};
+
+/**
  * Solo los ANCIANO y SIERVO_MINISTERIAL con campo asignación válido pueden tener opciones de administración.
  */
-export const puedeAdministrar = (rol, asignacion) => {
+export const puedeAdministrar = (rolOUsuario, asignacion) => {
+  const { rol, asig } = extraerCredenciales(rolOUsuario, asignacion);
   const r = normalizarRol(rol);
   const esLider = r === ROLES.ANCIANO || r === ROLES.SIERVO_MINISTERIAL;
   if (!esLider) return false;
 
-  const a = normalizarAsignacion(asignacion);
+  const a = normalizarAsignacion(asig);
   return [
     ASIGNACIONES.PUBLICA,
     ASIGNACIONES.SOPORTE,
@@ -90,44 +108,48 @@ export const puedeAdministrar = (rol, asignacion) => {
 /**
  * Rol publica solo podrá administrar predicación pública. Soporte y Servicio administran todo.
  */
-export const puedeAdministrarPublica = (rol, asignacion) => {
-  if (!puedeAdministrar(rol, asignacion)) return false;
-  const a = normalizarAsignacion(asignacion);
+export const puedeAdministrarPublica = (rolOUsuario, asignacion) => {
+  if (!puedeAdministrar(rolOUsuario, asignacion)) return false;
+  const { asig } = extraerCredenciales(rolOUsuario, asignacion);
+  const a = normalizarAsignacion(asig);
   return a === ASIGNACIONES.PUBLICA || a === ASIGNACIONES.SOPORTE || a === ASIGNACIONES.SERVICIO;
 };
 
 /**
  * Territorios solo telefónica y edificios. Soporte y Servicio administran todo.
  */
-export const puedeAdministrarTelefonica = (rol, asignacion) => {
-  if (!puedeAdministrar(rol, asignacion)) return false;
-  const a = normalizarAsignacion(asignacion);
+export const puedeAdministrarTelefonica = (rolOUsuario, asignacion) => {
+  if (!puedeAdministrar(rolOUsuario, asignacion)) return false;
+  const { asig } = extraerCredenciales(rolOUsuario, asignacion);
+  const a = normalizarAsignacion(asig);
   return a === ASIGNACIONES.TERRITORIOS || a === ASIGNACIONES.SOPORTE || a === ASIGNACIONES.SERVICIO;
 };
 
 /**
  * Territorios solo telefónica y edificios. Soporte y Servicio administran todo.
  */
-export const puedeAdministrarEdificios = (rol, asignacion) => {
-  if (!puedeAdministrar(rol, asignacion)) return false;
-  const a = normalizarAsignacion(asignacion);
+export const puedeAdministrarEdificios = (rolOUsuario, asignacion) => {
+  if (!puedeAdministrar(rolOUsuario, asignacion)) return false;
+  const { asig } = extraerCredenciales(rolOUsuario, asignacion);
+  const a = normalizarAsignacion(asig);
   return a === ASIGNACIONES.TERRITORIOS || a === ASIGNACIONES.SOPORTE || a === ASIGNACIONES.SERVICIO;
 };
 
 /**
  * Soporte y Servicio administran todo (salidas, estadísticas, etc.)
  */
-export const puedeAdministrarTodo = (rol, asignacion) => {
-  if (!puedeAdministrar(rol, asignacion)) return false;
-  const a = normalizarAsignacion(asignacion);
+export const puedeAdministrarTodo = (rolOUsuario, asignacion) => {
+  if (!puedeAdministrar(rolOUsuario, asignacion)) return false;
+  const { asig } = extraerCredenciales(rolOUsuario, asignacion);
+  const a = normalizarAsignacion(asig);
   return a === ASIGNACIONES.SOPORTE || a === ASIGNACIONES.SERVICIO;
 };
 
 /**
  * Gestión de usuarios: Soporte y Servicio (o Anciano con asignación de soporte/servicio).
  */
-export const puedeAdministrarUsuarios = (rol, asignacion) => {
-  return puedeAdministrarTodo(rol, asignacion);
+export const puedeAdministrarUsuarios = (rolOUsuario, asignacion) => {
+  return puedeAdministrarTodo(rolOUsuario, asignacion);
 };
 
 export const obtenerNombreRol = (rol) => {
