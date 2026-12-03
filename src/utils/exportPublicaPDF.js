@@ -1,6 +1,6 @@
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import Swal from 'sweetalert2';
-import { normalizarRol, obtenerNombreRol } from './permisos';
+import { obtenerNombreRol } from './permisos';
 
 /**
  * Genera y descarga un informe en PDF con los hermanos aptos para predicación pública
@@ -8,6 +8,22 @@ import { normalizarRol, obtenerNombreRol } from './permisos';
  */
 export const exportarInformePublicaPDF = async (apiUrl) => {
     const api = apiUrl || import.meta.env.VITE_API_URL;
+    const token = localStorage.getItem('token');
+
+    if (!token) {
+        Swal.fire({
+            icon: 'warning',
+            title: 'Sesión expirada',
+            text: 'Iniciá sesión nuevamente para descargar el informe.',
+            confirmButtonColor: 'var(--bs-primary)'
+        });
+        return;
+    }
+
+    const authHeaders = {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+    };
 
     // Toast de progreso inicial
     Swal.fire({
@@ -20,12 +36,16 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
     });
 
     try {
-        // 1. Obtener usuarios, turnos y puntos en paralelo
+        // 1. Obtener usuarios, turnos y puntos en paralelo con JWT
         const [resUsuarios, resTurnos, resPuntos] = await Promise.all([
-            fetch(`${api}/usuarios`, { credentials: 'include' }),
-            fetch(`${api}/api/turnos/todos`, { credentials: 'include' }).catch(() => ({ ok: false })),
-            fetch(`${api}/api/turnos/puntos`, { credentials: 'include' }).catch(() => ({ ok: false }))
+            fetch(`${api}/usuarios`, { headers: authHeaders }),
+            fetch(`${api}/api/turnos/todos`, { headers: authHeaders }).catch(() => ({ ok: false })),
+            fetch(`${api}/api/turnos/puntos`, { headers: authHeaders }).catch(() => ({ ok: false }))
         ]);
+
+        if (resUsuarios.status === 401) {
+            throw new Error('Tu sesión expiró. Volvé a iniciar sesión.');
+        }
 
         if (!resUsuarios.ok) {
             throw new Error('No se pudo obtener la lista de usuarios.');
@@ -103,9 +123,9 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
         const PAGE_WIDTH = 841.89;
         const PAGE_HEIGHT = 595.28;
         const MARGIN = 36;
-        const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2; // ~770 pt
+        const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2;
 
-        const colorPrimario = rgb(0.05, 0.43, 0.99); // Azul corporativo #0d6efd
+        const colorPrimario = rgb(0.05, 0.43, 0.99);
         const colorSecundario = rgb(0.3, 0.35, 0.4);
         const colorGrisFondo = rgb(0.96, 0.97, 0.98);
         const colorGrisBorde = rgb(0.85, 0.88, 0.92);
@@ -113,7 +133,6 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
         const colorBlanco = rgb(1, 1, 1);
         const colorVerde = rgb(0.1, 0.6, 0.3);
 
-        // Definición de columnas de la tabla
         const cols = [
             { id: 'nombre', header: 'Publicador / Hermano', width: 170 },
             { id: 'rol', header: 'Rol / Privilegio', width: 110 },
@@ -128,10 +147,9 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
         let y = 0;
         const ROW_HEIGHT = 22;
 
-        const dibujarEncabezadoPagina = (pageNumber, totalPagesEstimate = 1) => {
+        const dibujarEncabezadoPagina = (pageNumber) => {
             const page = pdfDoc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
             
-            // Banda superior decorativa
             page.drawRectangle({
                 x: 0,
                 y: PAGE_HEIGHT - 6,
@@ -140,7 +158,6 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
                 color: colorPrimario
             });
 
-            // Título y membrete
             page.drawText('CONGREGACIÓN VILLA CRESPO — PREDICACIÓN PÚBLICA', {
                 x: MARGIN,
                 y: PAGE_HEIGHT - 32,
@@ -171,14 +188,12 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
                 color: colorSecundario
             });
 
-            // Si es la página 1, dibujar tarjetas de resumen
             let tablaStartY = PAGE_HEIGHT - 70;
             if (pageNumber === 1) {
                 const cardY = PAGE_HEIGHT - 100;
                 const cardHeight = 36;
                 const cardWidth = (CONTENT_WIDTH - 20) / 3;
 
-                // Card 1: Total Hermanos Aptos
                 page.drawRectangle({
                     x: MARGIN,
                     y: cardY,
@@ -203,7 +218,6 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
                     color: colorTexto
                 });
 
-                // Card 2: Total Turnos Trabajados
                 page.drawRectangle({
                     x: MARGIN + cardWidth + 10,
                     y: cardY,
@@ -228,7 +242,6 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
                     color: colorTexto
                 });
 
-                // Card 3: Puntos Activos
                 const cantPuntosActivos = Array.isArray(puntos) ? puntos.filter(p => p.activo !== false).length : 0;
                 page.drawRectangle({
                     x: MARGIN + (cardWidth + 10) * 2,
@@ -257,7 +270,6 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
                 tablaStartY = cardY - 20;
             }
 
-            // Dibujar cabecera de la tabla
             page.drawRectangle({
                 x: MARGIN,
                 y: tablaStartY - ROW_HEIGHT,
@@ -284,15 +296,12 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
             };
         };
 
-        // Iniciar primera página
         let pageCount = 1;
         let setup = dibujarEncabezadoPagina(pageCount);
         currentPage = setup.page;
         y = setup.tablaStartY - ROW_HEIGHT;
 
-        // 5. Imprimir cada fila de usuario
         publicadoresAptos.forEach((u, index) => {
-            // Si nos quedamos sin espacio vertical en la página, crear otra
             if (y < 45) {
                 pageCount++;
                 setup = dibujarEncabezadoPagina(pageCount);
@@ -300,9 +309,7 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
                 y = setup.tablaStartY - ROW_HEIGHT;
             }
 
-            // Fondo alternado de filas
-            const esPar = index % 2 === 0;
-            if (esPar) {
+            if (index % 2 === 0) {
                 currentPage.drawRectangle({
                     x: MARGIN,
                     y: y,
@@ -312,7 +319,6 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
                 });
             }
 
-            // Línea separadora inferior
             currentPage.drawLine({
                 start: { x: MARGIN, y: y },
                 end: { x: MARGIN + CONTENT_WIDTH, y: y },
@@ -320,10 +326,7 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
                 color: colorGrisBorde
             });
 
-            // Preparar valores
             const stats = statsPorUsuario[u.usuario] || { totalTurnos: 0, puntosMap: {} };
-            
-            // Resumen de puntos en texto: "Malabia (4), Parque (2)"
             const puntosDetalle = Object.entries(stats.puntosMap)
                 .map(([pto, cant]) => `${pto} (${cant})`)
                 .join(', ') || (stats.totalTurnos === 0 ? 'Sin turnos registrados' : 'Varios');
@@ -338,10 +341,8 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
             if (u.banner) invTexto += 'Banner';
             if (!invTexto) invTexto = '—';
 
-            // Dibujar columnas
             let currentX = MARGIN;
 
-            // Col 1: Nombre
             currentPage.drawText(truncarTexto(nombreCompleto, 26), {
                 x: currentX + 6,
                 y: y + 6.5,
@@ -351,7 +352,6 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
             });
             currentX += cols[0].width;
 
-            // Col 2: Rol
             currentPage.drawText(truncarTexto(rolTexto, 18), {
                 x: currentX + 6,
                 y: y + 6.5,
@@ -361,7 +361,6 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
             });
             currentX += cols[1].width;
 
-            // Col 3: Grupo
             currentPage.drawText(grupoTexto, {
                 x: currentX + 6,
                 y: y + 6.5,
@@ -371,7 +370,6 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
             });
             currentX += cols[2].width;
 
-            // Col 4: Teléfono
             currentPage.drawText(truncarTexto(telTexto, 14), {
                 x: currentX + 6,
                 y: y + 6.5,
@@ -381,7 +379,6 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
             });
             currentX += cols[3].width;
 
-            // Col 5: Inventario
             currentPage.drawText(truncarTexto(invTexto, 12), {
                 x: currentX + 6,
                 y: y + 6.5,
@@ -391,7 +388,6 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
             });
             currentX += cols[4].width;
 
-            // Col 6: Turnos
             currentPage.drawText(`${stats.totalTurnos}`, {
                 x: currentX + 16,
                 y: y + 6.5,
@@ -401,19 +397,17 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
             });
             currentX += cols[5].width;
 
-            // Col 7: Puntos trabajados
             currentPage.drawText(truncarTexto(puntosDetalle, 44), {
                 x: currentX + 6,
                 y: y + 6.5,
                 size: 7.5,
-                font: stats.totalTurnos > 0 ? fontRegular : fontRegular,
+                font: fontRegular,
                 color: stats.totalTurnos > 0 ? colorTexto : colorSecundario
             });
 
             y -= ROW_HEIGHT;
         });
 
-        // 6. Pie de página en todas las hojas con numeración
         const allPages = pdfDoc.getPages();
         allPages.forEach((page, idx) => {
             page.drawLine({
@@ -440,7 +434,6 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
             });
         });
 
-        // 7. Descargar archivo
         const pdfBytes = await pdfDoc.save();
         const blob = new Blob([pdfBytes], { type: 'application/pdf' });
         const urlBlob = URL.createObjectURL(blob);
@@ -470,9 +463,6 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
     }
 };
 
-/**
- * Recorta texto largo para evitar desbordes en celdas de ancho fijo.
- */
 function truncarTexto(str, maxLen) {
     if (!str) return '';
     const limpio = String(str).trim();
