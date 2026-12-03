@@ -1,17 +1,17 @@
 import { useContext, lazy, Suspense } from 'react'
-import { Routes, Route } from 'react-router-dom'
+import { Routes, Route, Navigate } from 'react-router-dom'
 import './App.css'
 
 import { NumerosContext } from './context/NumerosContext'
 import RutasProtegidas from './rutas/RutasProtegidas'
 import BuscadorGlobal from './Components/BuscadorGlobal'
-import { puedeAdministrarUsuarios } from './utils/permisos'
+import { puedeAdministrar, puedeAdministrarUsuarios } from './utils/permisos'
 
-// 2. Componentes estáticos (Los que se necesitan SI O SI al cargar la app de entrada)
+// Componentes estáticos (carga inicial inmediata)
 import Home from './Pages/Home'
 import Login from './Pages/Login'
 
-// 3. Componentes perezosos (Se descargarán por separado en "chunks" solo cuando el usuario navegue a ellos)
+// Componentes perezosos (lazy loading por ruta)
 const Admin = lazy(() => import('./Pages/Admin'))
 const AdminUsuarios = lazy(() => import('./Pages/AdminUsuarios'))
 const CambiarContrasena = lazy(() => import('./Pages/CambiarContrasena'))
@@ -23,12 +23,11 @@ const MisDisponibilidades = lazy(() => import('./Components/MisDisponibilidades'
 const ProgramaPredicacion = lazy(() => import('./Components/ProgramaPredicacion'))
 
 function App() {
-  const { numero, numeros, error, loading, setNumero, isAuthenticated } = useContext(NumerosContext)
+  const { isAuthenticated } = useContext(NumerosContext)
 
   return (
     <>
       <BuscadorGlobal />
-      {/* 4. Envolvemos las rutas en Suspense e inyectamos un spinner de Bootstrap como fallback temporal */}
       <Suspense fallback={
         <div className="d-flex min-vh-100 justify-content-center align-items-center bg-body-tertiary">
           <div className="spinner-border text-primary" role="status">
@@ -37,42 +36,61 @@ function App() {
         </div>
       }>
         <Routes>
-          <Route path="/" element={<Home numero={numero} numeros={numeros} error={error} loading={loading} setNumero={setNumero} />} />
-          <Route path='/login' element={<Login />} />
-          
-          <Route path='/admin' element={
-            <RutasProtegidas isAuthenticated={isAuthenticated}><Admin /></RutasProtegidas>
-          } />
-          
-          <Route path='/admin/usuarios' element={
-            <RutasProtegidas isAuthenticated={isAuthenticated} permisoRequerido={puedeAdministrarUsuarios}><AdminUsuarios /></RutasProtegidas>
-          } />
-          
-          <Route path='/admin/perfil' element={
-            <RutasProtegidas isAuthenticated={isAuthenticated}><CambiarContrasena /></RutasProtegidas>
-          } />
-          
-         
+          <Route path="/" element={<Home />} />
+          <Route path="/login" element={<Login />} />
 
-          <Route path='/predicacion' element={
-            <RutasProtegidas isAuthenticated={isAuthenticated}><PredicacionPublica /></RutasProtegidas>
+          {/* Panel de Administración: solo Ancianos y Siervos Ministeriales con asignación (o Soporte) */}
+          <Route path="/admin" element={
+            <RutasProtegidas isAuthenticated={isAuthenticated} permisoRequerido={puedeAdministrar}>
+              <Admin />
+            </RutasProtegidas>
           } />
 
-          <Route path='/edificios' element={
-            <RutasProtegidas isAuthenticated={isAuthenticated}><PredicacionEdificios /></RutasProtegidas>
+          {/* Gestión de Usuarios: solo Ancianos, Soporte o Servicio */}
+          <Route path="/admin/usuarios" element={
+            <RutasProtegidas isAuthenticated={isAuthenticated} permisoRequerido={puedeAdministrarUsuarios}>
+              <AdminUsuarios />
+            </RutasProtegidas>
           } />
 
-          <Route path='/revisitas' element={
-            <RutasProtegidas isAuthenticated={isAuthenticated}><MisRevisitas /></RutasProtegidas>
+          <Route path="/admin/perfil" element={
+            <RutasProtegidas isAuthenticated={isAuthenticated}>
+              <CambiarContrasena />
+            </RutasProtegidas>
           } />
 
-          <Route path='/programa' element={
-            <RutasProtegidas isAuthenticated={isAuthenticated}><ProgramaPredicacion /></RutasProtegidas>
+          <Route path="/admin/disponibilidad" element={
+            <RutasProtegidas isAuthenticated={isAuthenticated} rolesPermitidos={['ANCIANO', 'SIERVO_MINISTERIAL']}>
+              <MisDisponibilidades />
+            </RutasProtegidas>
           } />
 
-          <Route path='/admin/disponibilidad' element={
-            <RutasProtegidas isAuthenticated={isAuthenticated}><MisDisponibilidades /></RutasProtegidas>
+          <Route path="/predicacion" element={
+            <RutasProtegidas isAuthenticated={isAuthenticated}>
+              <PredicacionPublica />
+            </RutasProtegidas>
           } />
+
+          <Route path="/edificios" element={
+            <RutasProtegidas isAuthenticated={isAuthenticated}>
+              <PredicacionEdificios />
+            </RutasProtegidas>
+          } />
+
+          <Route path="/revisitas" element={
+            <RutasProtegidas isAuthenticated={isAuthenticated}>
+              <MisRevisitas />
+            </RutasProtegidas>
+          } />
+
+          <Route path="/programa" element={
+            <RutasProtegidas isAuthenticated={isAuthenticated}>
+              <ProgramaPredicacion />
+            </RutasProtegidas>
+          } />
+
+          {/* Cualquier ruta desconocida redirige al inicio */}
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
     </>
