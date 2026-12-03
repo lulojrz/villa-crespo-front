@@ -2,6 +2,7 @@ import React, { useState, useEffect, useContext } from 'react';
 import { Link } from 'react-router-dom';
 import Swal from 'sweetalert2';
 import { NumerosContext } from '../context/NumerosContext';
+import { useAuth } from '../context/AuthContext';
 import { 
     ROLES, 
     ASIGNACIONES, 
@@ -13,7 +14,9 @@ import {
 import { exportarInformePublicaPDF } from '../utils/exportPublicaPDF';
 
 const AdminUsuarios = () => {
-    const { numeros } = useContext(NumerosContext);
+    const { numeros, authFetch } = useContext(NumerosContext);
+    const { currentUser } = useAuth();
+
     const [usuarios, setUsuarios] = useState([]);
     const [loading, setLoading] = useState(true);
     const [clickAgregar, setClickAgregar] = useState(false);
@@ -40,9 +43,9 @@ const AdminUsuarios = () => {
 
     const api = import.meta.env.VITE_API_URL;
 
-    const loggedInUsername = localStorage.getItem('usuario');
-    const loggedInPrivilegio = localStorage.getItem('privilegio');
-    const loggedInAsignacion = localStorage.getItem('asignacion');
+    const loggedInUsername = currentUser?.usuario || '';
+    const loggedInPrivilegio = currentUser?.privilegio || '';
+    const loggedInAsignacion = currentUser?.asignacion || '';
 
     const tienePermisoGestion = puedeAdministrarUsuarios(loggedInPrivilegio, loggedInAsignacion) || esAnciano(loggedInPrivilegio);
 
@@ -58,35 +61,29 @@ const AdminUsuarios = () => {
         }
     });
 
-    useEffect(() => {
-        cargarUsuarios();
-    }, []);
-
     const cargarUsuarios = async () => {
         setLoading(true);
         try {
-            const response = await fetch(`${api}/usuarios`, { credentials: 'include' });
-            if (response.ok) {
-                const data = await response.json();
-                setUsuarios(data);
-                
-                const loggedUser = data.find(u => u.usuario === localStorage.getItem('usuario'));
-                if (loggedUser && !tienePermisoGestion) {
-                    setUsuarioEditando(loggedUser);
-                    setFormData({ 
-                        nombre: loggedUser.nombre || '', 
-                        apellido: loggedUser.apellido || '', 
-                        usuario: loggedUser.usuario || '',
-                        telefono: loggedUser.telefono || '',
-                        contrasena: '',
-                        privilegio: normalizarRol(loggedUser.privilegio),
-                        asignacion: normalizarAsignacion(loggedUser.asignacion),
-                        grupo_servicio: loggedUser.grupo_servicio || loggedUser.grupo || '',
-                        carrito: loggedUser.carrito || false,
-                        banner: loggedUser.banner || false,
-                        habilitacionPublica: loggedUser.habilitacionPublica || false
-                    });
-                }
+            const response = await authFetch(`${api}/usuarios`);
+            const data = await response.json();
+            setUsuarios(data);
+            
+            const loggedUser = data.find(u => u.usuario === loggedInUsername);
+            if (loggedUser && !tienePermisoGestion) {
+                setUsuarioEditando(loggedUser);
+                setFormData({ 
+                    nombre: loggedUser.nombre || '', 
+                    apellido: loggedUser.apellido || '', 
+                    usuario: loggedUser.usuario || '',
+                    telefono: loggedUser.telefono || '',
+                    contrasena: '',
+                    privilegio: normalizarRol(loggedUser.privilegio),
+                    asignacion: normalizarAsignacion(loggedUser.asignacion),
+                    grupo_servicio: loggedUser.grupo_servicio || loggedUser.grupo || '',
+                    carrito: loggedUser.carrito || false,
+                    banner: loggedUser.banner || false,
+                    habilitacionPublica: loggedUser.habilitacionPublica || false
+                });
             }
         } catch (error) {
             console.error("Error al cargar usuarios:", error);
@@ -94,6 +91,12 @@ const AdminUsuarios = () => {
             setLoading(false);
         }
     };
+
+    useEffect(() => {
+        if (loggedInUsername) {
+            cargarUsuarios();
+        }
+    }, [loggedInUsername, tienePermisoGestion]);
 
     const handleInputChange = (e) => {
         setFormData({
@@ -112,12 +115,8 @@ const AdminUsuarios = () => {
 
         setIsSubmitting(true);
         try {
-            const response = await fetch(`${api}/usuarios/crear`, {
+            await authFetch(`${api}/usuarios/crear`, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                credentials: 'include',
                 body: JSON.stringify({
                     ...formData,
                     privilegio: normalizarRol(formData.privilegio),
@@ -130,24 +129,17 @@ const AdminUsuarios = () => {
                 })
             });
             
-            if (response.ok) {
-                Toast.fire({
-                    icon: 'success',
-                    title: 'Usuario agregado con éxito'
-                });
-                setFormData({ nombre: '', apellido: '', usuario: '', telefono: '', contrasena: 'prueba123', privilegio: ROLES.PUBLICADOR, asignacion: '', grupo_servicio: '', carrito: false, banner: false, habilitacionPublica: false });
-                setClickAgregar(false);
-                cargarUsuarios();
-            } else {
-                Toast.fire({
-                    icon: 'error',
-                    title: 'Error al agregar usuario'
-                });
-            }
+            Toast.fire({
+                icon: 'success',
+                title: 'Usuario agregado con éxito'
+            });
+            setFormData({ nombre: '', apellido: '', usuario: '', telefono: '', contrasena: 'prueba123', privilegio: ROLES.PUBLICADOR, asignacion: '', grupo_servicio: '', carrito: false, banner: false, habilitacionPublica: false });
+            setClickAgregar(false);
+            cargarUsuarios();
         } catch (error) {
             Toast.fire({
                 icon: 'error',
-                title: 'Error de conexión'
+                title: 'Error al agregar usuario'
             });
         } finally {
             setIsSubmitting(false);
@@ -161,16 +153,11 @@ const AdminUsuarios = () => {
             Toast.fire({ icon: 'warning', title: 'Por favor, no dejes campos obligatorios en blanco.' });
             return;
         }
-        
 
         setIsSubmitting(true);
         try {
-            const response = await fetch(`${api}/usuarios/editar/${usuarioEditando.id}`, {
+            await authFetch(`${api}/usuarios/editar/${usuarioEditando.id}`, {
                 method: 'PUT',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                credentials: 'include',
                 body: JSON.stringify({ 
                     ...usuarioEditando, 
                     ...formData,
@@ -184,27 +171,20 @@ const AdminUsuarios = () => {
                 })
             });
             
-            if (response.ok) {
-                Toast.fire({
-                    icon: 'success',
-                    title: 'Usuario editado con éxito'
-                });
-                
-                if (tienePermisoGestion) {
-                    setFormData({ nombre: '', apellido: '', usuario: '', telefono: '', contrasena: 'prueba123', privilegio: ROLES.PUBLICADOR, asignacion: '', grupo_servicio: '', carrito: false, banner: false, habilitacionPublica: false });
-                    setUsuarioEditando(null);
-                }
-                cargarUsuarios();
-            } else {
-                Toast.fire({
-                    icon: 'error',
-                    title: 'Error al editar usuario'
-                });
+            Toast.fire({
+                icon: 'success',
+                title: 'Usuario editado con éxito'
+            });
+            
+            if (tienePermisoGestion) {
+                setFormData({ nombre: '', apellido: '', usuario: '', telefono: '', contrasena: 'prueba123', privilegio: ROLES.PUBLICADOR, asignacion: '', grupo_servicio: '', carrito: false, banner: false, habilitacionPublica: false });
+                setUsuarioEditando(null);
             }
+            cargarUsuarios();
         } catch (error) {
             Toast.fire({
                 icon: 'error',
-                title: 'Error de conexión'
+                title: 'Error al editar usuario'
             });
         } finally {
             setIsSubmitting(false);
@@ -227,26 +207,18 @@ const AdminUsuarios = () => {
 
         setDeletingId(id);
         try {
-            const response = await fetch(`${api}/usuarios/borrar/${id}`, {
-                method: 'DELETE',
-                credentials: 'include'
+            await authFetch(`${api}/usuarios/borrar/${id}`, {
+                method: 'DELETE'
             });
-            if (response.ok) {
-                Toast.fire({
-                    icon: 'success',
-                    title: 'Usuario eliminado con éxito'
-                });
-                cargarUsuarios();
-            } else {
-                Toast.fire({
-                    icon: 'error',
-                    title: 'Error al eliminar usuario'
-                });
-            }
+            Toast.fire({
+                icon: 'success',
+                title: 'Usuario eliminado con éxito'
+            });
+            cargarUsuarios();
         } catch (error) {
             Toast.fire({
                 icon: 'error',
-                title: 'Error de conexión'
+                title: 'Error al eliminar usuario'
             });
         } finally {
             setDeletingId(null);

@@ -1,15 +1,18 @@
 import React from 'react'
 import { Navigate } from 'react-router'
 import Swal from 'sweetalert2'
+import { useAuth } from '../context/AuthContext'
 import { normalizarRol } from '../utils/permisos'
 
 const RutasProtegidas = ({ isAuthenticated, rolesPermitidos, permisoRequerido, children }) => {
+  const { currentUser } = useAuth();
+
   if (!isAuthenticated) {
     return <Navigate to='/login' replace />
   }
 
-  const userRole = localStorage.getItem('privilegio') || '';
-  const userAsig = localStorage.getItem('asignacion') || '';
+  const userRole = currentUser?.privilegio || '';
+  const userAsig = currentUser?.asignacion || '';
 
   if (permisoRequerido && typeof permisoRequerido === 'function') {
     if (!permisoRequerido(userRole, userAsig)) {
