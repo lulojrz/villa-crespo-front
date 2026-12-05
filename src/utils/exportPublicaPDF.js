@@ -1,10 +1,17 @@
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import Swal from 'sweetalert2';
-import { obtenerNombreRol, obtenerNombreAsignacion } from './permisos';
+import { ROLES, normalizarRol, obtenerNombreRol } from './permisos';
+
+const ORDEN_ROLES = {
+    [ROLES.ANCIANO]: 1,
+    [ROLES.SIERVO_MINISTERIAL]: 2,
+    [ROLES.PRECURSOR_REGULAR]: 3,
+    [ROLES.PUBLICADOR]: 4
+};
 
 /**
  * Genera y descarga un informe en PDF con los hermanos aptos para predicación pública
- * y el listado de puntos de predicación de la congregación.
+ * ordenados por privilegio y el listado de puntos de predicación de la congregación.
  */
 export const exportarInformePublicaPDF = async (apiUrl) => {
     const api = apiUrl || import.meta.env.VITE_API_URL;
@@ -68,11 +75,17 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
             return;
         }
 
-        // Ordenar hermanos alfabéticamente por apellido y nombre
+        // Ordenar por rol (Anciano -> Siervo Ministerial -> Precursor Regular -> Publicador)
+        // y luego alfabéticamente por apellido y nombre
         publicadoresAptos.sort((a, b) => {
+            const pesoA = ORDEN_ROLES[normalizarRol(a.privilegio)] ?? 99;
+            const pesoB = ORDEN_ROLES[normalizarRol(b.privilegio)] ?? 99;
+            if (pesoA !== pesoB) return pesoA - pesoB;
+
             const apeA = (a.apellido || '').trim().toLowerCase();
             const apeB = (b.apellido || '').trim().toLowerCase();
             if (apeA !== apeB) return apeA.localeCompare(apeB);
+
             return (a.nombre || '').trim().toLowerCase().localeCompare((b.nombre || '').trim().toLowerCase());
         });
 
@@ -100,14 +113,13 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
         const colorTexto = rgb(0.12, 0.14, 0.17);
         const colorBlanco = rgb(1, 1, 1);
 
-        // Columnas tabla de Hermanos (suma = 770 pt)
+        // Columnas tabla de Hermanos sin Asignación (suma = 770 pt)
         const colsHermanos = [
-            { id: 'nombre', header: 'Publicador / Hermano', width: 225 },
-            { id: 'rol', header: 'Rol / Privilegio', width: 145 },
-            { id: 'asignacion', header: 'Asignación', width: 130 },
-            { id: 'grupo', header: 'Grupo', width: 65 },
-            { id: 'telefono', header: 'Teléfono', width: 115 },
-            { id: 'inventario', header: 'Inventario', width: 90 }
+            { id: 'nombre', header: 'Publicador / Hermano', width: 280 },
+            { id: 'rol', header: 'Rol / Privilegio', width: 175 },
+            { id: 'grupo', header: 'Grupo', width: 75 },
+            { id: 'telefono', header: 'Teléfono', width: 135 },
+            { id: 'inventario', header: 'Inventario', width: 105 }
         ];
 
         // Columnas tabla de Puntos (suma = 770 pt)
@@ -312,10 +324,9 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
 
             const nombreCompleto = `${u.apellido || ''}, ${u.nombre || ''}`.trim() || u.usuario;
             const rolTexto = obtenerNombreRol(u.privilegio);
-            const asigTexto = u.asignacion && u.asignacion !== 'NINGUNA'
-                ? obtenerNombreAsignacion(u.asignacion)
-                : '—';
-            const grupoTexto = u.grupo ? `G${String(u.grupo).replace(/\D/g, '') || u.grupo}` : '—';
+            const grupoRaw = u.grupoServicio ?? u.grupo_servicio ?? u.grupo;
+            const grupoNum = String(grupoRaw || '').replace(/\D/g, '');
+            const grupoTexto = grupoNum && grupoNum !== '0' ? `G${grupoNum}` : '—';
             const telTexto = (u.telefono || '').trim() || '—';
 
             let invTexto = '';
@@ -326,7 +337,7 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
             let currentX = MARGIN;
 
             // Nombre
-            currentPage.drawText(truncarTexto(nombreCompleto, 34), {
+            currentPage.drawText(truncarTexto(nombreCompleto, 44), {
                 x: currentX + 8,
                 y: y + 6.5,
                 size: 8.5,
@@ -336,7 +347,7 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
             currentX += colsHermanos[0].width;
 
             // Rol
-            currentPage.drawText(truncarTexto(rolTexto, 22), {
+            currentPage.drawText(truncarTexto(rolTexto, 28), {
                 x: currentX + 8,
                 y: y + 6.5,
                 size: 8,
@@ -344,16 +355,6 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
                 color: colorSecundario
             });
             currentX += colsHermanos[1].width;
-
-            // Asignación
-            currentPage.drawText(truncarTexto(asigTexto, 20), {
-                x: currentX + 8,
-                y: y + 6.5,
-                size: 8,
-                font: fontRegular,
-                color: colorSecundario
-            });
-            currentX += colsHermanos[2].width;
 
             // Grupo
             currentPage.drawText(grupoTexto, {
@@ -363,20 +364,20 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
                 font: fontRegular,
                 color: colorTexto
             });
-            currentX += colsHermanos[3].width;
+            currentX += colsHermanos[2].width;
 
             // Teléfono
-            currentPage.drawText(truncarTexto(telTexto, 18), {
+            currentPage.drawText(truncarTexto(telTexto, 22), {
                 x: currentX + 8,
                 y: y + 6.5,
                 size: 8,
                 font: fontRegular,
                 color: colorTexto
             });
-            currentX += colsHermanos[4].width;
+            currentX += colsHermanos[3].width;
 
             // Inventario
-            currentPage.drawText(truncarTexto(invTexto, 15), {
+            currentPage.drawText(truncarTexto(invTexto, 18), {
                 x: currentX + 8,
                 y: y + 6.5,
                 size: 8,
@@ -389,7 +390,6 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
 
         // 5. Sección de Puntos de la Congregación
         if (puntos.length > 0) {
-            // Verificar si entra el título + cabecera + al menos 2 filas; si no, saltar de página
             if (y < 110) {
                 pageCount++;
                 setup = crearNuevaPagina(pageCount, false);
