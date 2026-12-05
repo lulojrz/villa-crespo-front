@@ -10,8 +10,8 @@ const ORDEN_ROLES = {
 };
 
 /**
- * Genera y descarga un informe en PDF con los hermanos aptos para predicación pública
- * ordenados por privilegio y el listado de puntos de predicación de la congregación.
+ * Genera y descarga un informe en PDF con los puntos de predicación de la congregación
+ * y los hermanos aptos para predicación pública ordenados por privilegio.
  */
 export const exportarInformePublicaPDF = async (apiUrl) => {
     const api = apiUrl || import.meta.env.VITE_API_URL;
@@ -34,7 +34,7 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
 
     Swal.fire({
         title: 'Generando informe...',
-        text: 'Obteniendo publicadores habilitados y puntos de la congregación...',
+        text: 'Obteniendo puntos de la congregación y publicadores habilitados...',
         allowOutsideClick: false,
         didOpen: () => {
             Swal.showLoading();
@@ -65,11 +65,11 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
             return u.habilitacionPublica === true || u.aptoPredicacionPublica === true;
         });
 
-        if (publicadoresAptos.length === 0) {
+        if (publicadoresAptos.length === 0 && puntos.length === 0) {
             Swal.fire({
                 icon: 'info',
-                title: 'Sin publicadores habilitados',
-                text: 'No hay publicadores con habilitación para predicación pública registrados actualmente en el sistema.',
+                title: 'Sin datos para exportar',
+                text: 'No hay puntos ni publicadores habilitados registrados actualmente en el sistema.',
                 confirmButtonColor: 'var(--bs-primary)'
             });
             return;
@@ -113,20 +113,20 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
         const colorTexto = rgb(0.12, 0.14, 0.17);
         const colorBlanco = rgb(1, 1, 1);
 
-        // Columnas tabla de Hermanos sin Asignación (suma = 770 pt)
+        // Columnas tabla de Puntos (suma = 770 pt)
+        const colsPuntos = [
+            { id: 'nombre', header: 'Nombre del Punto', width: 250 },
+            { id: 'direccion', header: 'Ubicación / Referencia', width: 410 },
+            { id: 'estado', header: 'Estado', width: 110 }
+        ];
+
+        // Columnas tabla de Hermanos (suma = 770 pt)
         const colsHermanos = [
             { id: 'nombre', header: 'Publicador / Hermano', width: 280 },
             { id: 'rol', header: 'Rol / Privilegio', width: 175 },
             { id: 'grupo', header: 'Grupo', width: 75 },
             { id: 'telefono', header: 'Teléfono', width: 135 },
             { id: 'inventario', header: 'Inventario', width: 105 }
-        ];
-
-        // Columnas tabla de Puntos (suma = 770 pt)
-        const colsPuntos = [
-            { id: 'nombre', header: 'Nombre del Punto', width: 250 },
-            { id: 'direccion', header: 'Ubicación / Referencia', width: 410 },
-            { id: 'estado', header: 'Estado', width: 110 }
         ];
 
         const ROW_HEIGHT = 22;
@@ -158,7 +158,7 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
             return startY - ROW_HEIGHT;
         };
 
-        const crearNuevaPagina = (pageNumber, incluirTablaHermanos = true) => {
+        const crearNuevaPagina = (pageNumber) => {
             const page = pdfDoc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
 
             page.drawRectangle({
@@ -177,7 +177,7 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
                 color: colorPrimario
             });
 
-            page.drawText('Informe de Hermanos Habilitados y Puntos de la Congregación', {
+            page.drawText('Informe de Puntos de la Congregación y Hermanos Habilitados', {
                 x: MARGIN,
                 y: PAGE_HEIGHT - 48,
                 size: 11,
@@ -199,41 +199,16 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
                 color: colorSecundario
             });
 
-            let nextY = PAGE_HEIGHT - 68;
+            let nextY = PAGE_HEIGHT - 74;
 
             if (pageNumber === 1) {
                 const cardY = PAGE_HEIGHT - 102;
                 const cardHeight = 36;
                 const cardWidth = (CONTENT_WIDTH - 20) / 3;
 
-                // Card 1: Hermanos Aptos
+                // Card 1: Puntos de la Congregación
                 page.drawRectangle({
                     x: MARGIN,
-                    y: cardY,
-                    width: cardWidth,
-                    height: cardHeight,
-                    color: rgb(0.93, 0.96, 1),
-                    borderColor: rgb(0.75, 0.85, 1),
-                    borderWidth: 1
-                });
-                page.drawText('PUBLICADORES HABILITADOS', {
-                    x: MARGIN + 10,
-                    y: cardY + 22,
-                    size: 7.5,
-                    font: fontBold,
-                    color: colorPrimario
-                });
-                page.drawText(`${publicadoresAptos.length} hermanos`, {
-                    x: MARGIN + 10,
-                    y: cardY + 8,
-                    size: 12,
-                    font: fontBold,
-                    color: colorTexto
-                });
-
-                // Card 2: Puntos de la Congregación
-                page.drawRectangle({
-                    x: MARGIN + cardWidth + 10,
                     y: cardY,
                     width: cardWidth,
                     height: cardHeight,
@@ -242,13 +217,38 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
                     borderWidth: 1
                 });
                 page.drawText('PUNTOS DE LA CONGREGACIÓN', {
-                    x: MARGIN + cardWidth + 20,
+                    x: MARGIN + 10,
                     y: cardY + 22,
                     size: 7.5,
                     font: fontBold,
                     color: colorVerde
                 });
                 page.drawText(`${cantPuntosActivos} activos (${puntos.length} totales)`, {
+                    x: MARGIN + 10,
+                    y: cardY + 8,
+                    size: 12,
+                    font: fontBold,
+                    color: colorTexto
+                });
+
+                // Card 2: Hermanos Aptos
+                page.drawRectangle({
+                    x: MARGIN + cardWidth + 10,
+                    y: cardY,
+                    width: cardWidth,
+                    height: cardHeight,
+                    color: rgb(0.93, 0.96, 1),
+                    borderColor: rgb(0.75, 0.85, 1),
+                    borderWidth: 1
+                });
+                page.drawText('PUBLICADORES HABILITADOS', {
+                    x: MARGIN + cardWidth + 20,
+                    y: cardY + 22,
+                    size: 7.5,
+                    font: fontBold,
+                    color: colorPrimario
+                });
+                page.drawText(`${publicadoresAptos.length} hermanos`, {
                     x: MARGIN + cardWidth + 20,
                     y: cardY + 8,
                     size: 12,
@@ -281,124 +281,19 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
                     color: colorTexto
                 });
 
-                nextY = cardY - 18;
-            }
-
-            if (incluirTablaHermanos) {
-                nextY = dibujarCabeceraTabla(page, nextY, colsHermanos, colorPrimario);
+                nextY = cardY - 22;
             }
 
             return { page, nextY };
         };
 
-        // 4. Imprimir tabla de Hermanos Habilitados
         let pageCount = 1;
-        let setup = crearNuevaPagina(pageCount, true);
+        let setup = crearNuevaPagina(pageCount);
         let currentPage = setup.page;
-        let y = setup.nextY - ROW_HEIGHT;
+        let y = setup.nextY;
 
-        publicadoresAptos.forEach((u, index) => {
-            if (y < 45) {
-                pageCount++;
-                setup = crearNuevaPagina(pageCount, true);
-                currentPage = setup.page;
-                y = setup.nextY - ROW_HEIGHT;
-            }
-
-            if (index % 2 === 0) {
-                currentPage.drawRectangle({
-                    x: MARGIN,
-                    y: y,
-                    width: CONTENT_WIDTH,
-                    height: ROW_HEIGHT,
-                    color: colorGrisFondo
-                });
-            }
-
-            currentPage.drawLine({
-                start: { x: MARGIN, y: y },
-                end: { x: MARGIN + CONTENT_WIDTH, y: y },
-                thickness: 0.5,
-                color: colorGrisBorde
-            });
-
-            const nombreCompleto = `${u.apellido || ''}, ${u.nombre || ''}`.trim() || u.usuario;
-            const rolTexto = obtenerNombreRol(u.privilegio);
-            const grupoRaw = u.grupoServicio ?? u.grupo_servicio ?? u.grupo;
-            const grupoNum = String(grupoRaw || '').replace(/\D/g, '');
-            const grupoTexto = grupoNum && grupoNum !== '0' ? `G${grupoNum}` : '—';
-            const telTexto = (u.telefono || '').trim() || '—';
-
-            let invTexto = '';
-            if (u.carrito) invTexto += 'Carrito ';
-            if (u.banner) invTexto += 'Banner';
-            if (!invTexto) invTexto = '—';
-
-            let currentX = MARGIN;
-
-            // Nombre
-            currentPage.drawText(truncarTexto(nombreCompleto, 44), {
-                x: currentX + 8,
-                y: y + 6.5,
-                size: 8.5,
-                font: fontBold,
-                color: colorTexto
-            });
-            currentX += colsHermanos[0].width;
-
-            // Rol
-            currentPage.drawText(truncarTexto(rolTexto, 28), {
-                x: currentX + 8,
-                y: y + 6.5,
-                size: 8,
-                font: fontRegular,
-                color: colorSecundario
-            });
-            currentX += colsHermanos[1].width;
-
-            // Grupo
-            currentPage.drawText(grupoTexto, {
-                x: currentX + 8,
-                y: y + 6.5,
-                size: 8,
-                font: fontRegular,
-                color: colorTexto
-            });
-            currentX += colsHermanos[2].width;
-
-            // Teléfono
-            currentPage.drawText(truncarTexto(telTexto, 22), {
-                x: currentX + 8,
-                y: y + 6.5,
-                size: 8,
-                font: fontRegular,
-                color: colorTexto
-            });
-            currentX += colsHermanos[3].width;
-
-            // Inventario
-            currentPage.drawText(truncarTexto(invTexto, 18), {
-                x: currentX + 8,
-                y: y + 6.5,
-                size: 8,
-                font: fontRegular,
-                color: colorSecundario
-            });
-
-            y -= ROW_HEIGHT;
-        });
-
-        // 5. Sección de Puntos de la Congregación
+        // 4. PRIMERO: Sección de Puntos de la Congregación
         if (puntos.length > 0) {
-            if (y < 110) {
-                pageCount++;
-                setup = crearNuevaPagina(pageCount, false);
-                currentPage = setup.page;
-                y = setup.nextY;
-            } else {
-                y -= 10;
-            }
-
             currentPage.drawText('PUNTOS DE PREDICACIÓN PÚBLICA DE LA CONGREGACIÓN', {
                 x: MARGIN,
                 y: y,
@@ -413,7 +308,7 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
             puntos.forEach((p, index) => {
                 if (y < 45) {
                     pageCount++;
-                    setup = crearNuevaPagina(pageCount, false);
+                    setup = crearNuevaPagina(pageCount);
                     currentPage = setup.page;
                     y = dibujarCabeceraTabla(currentPage, setup.nextY, colsPuntos, colorVerde) - ROW_HEIGHT;
                 }
@@ -471,6 +366,122 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
             });
         }
 
+        // 5. SEGUNDO: Sección de Hermanos Habilitados
+        if (publicadoresAptos.length > 0) {
+            if (puntos.length > 0) {
+                if (y < 110) {
+                    pageCount++;
+                    setup = crearNuevaPagina(pageCount);
+                    currentPage = setup.page;
+                    y = setup.nextY;
+                } else {
+                    y -= 14;
+                }
+            }
+
+            currentPage.drawText('PUBLICADORES HABILITADOS PARA PREDICACIÓN PÚBLICA', {
+                x: MARGIN,
+                y: y,
+                size: 10.5,
+                font: fontBold,
+                color: colorPrimario
+            });
+
+            y -= 8;
+            y = dibujarCabeceraTabla(currentPage, y, colsHermanos, colorPrimario) - ROW_HEIGHT;
+
+            publicadoresAptos.forEach((u, index) => {
+                if (y < 45) {
+                    pageCount++;
+                    setup = crearNuevaPagina(pageCount);
+                    currentPage = setup.page;
+                    y = dibujarCabeceraTabla(currentPage, setup.nextY, colsHermanos, colorPrimario) - ROW_HEIGHT;
+                }
+
+                if (index % 2 === 0) {
+                    currentPage.drawRectangle({
+                        x: MARGIN,
+                        y: y,
+                        width: CONTENT_WIDTH,
+                        height: ROW_HEIGHT,
+                        color: colorGrisFondo
+                    });
+                }
+
+                currentPage.drawLine({
+                    start: { x: MARGIN, y: y },
+                    end: { x: MARGIN + CONTENT_WIDTH, y: y },
+                    thickness: 0.5,
+                    color: colorGrisBorde
+                });
+
+                const nombreCompleto = `${u.apellido || ''}, ${u.nombre || ''}`.trim() || u.usuario;
+                const rolTexto = obtenerNombreRol(u.privilegio);
+                const grupoRaw = u.grupoServicio ?? u.grupo_servicio ?? u.grupo;
+                const grupoNum = String(grupoRaw || '').replace(/\D/g, '');
+                const grupoTexto = grupoNum && grupoNum !== '0' ? `G${grupoNum}` : '—';
+                const telTexto = (u.telefono || '').trim() || '—';
+
+                let invTexto = '';
+                if (u.carrito) invTexto += 'Carrito ';
+                if (u.banner) invTexto += 'Banner';
+                if (!invTexto) invTexto = '—';
+
+                let currentX = MARGIN;
+
+                // Nombre
+                currentPage.drawText(truncarTexto(nombreCompleto, 44), {
+                    x: currentX + 8,
+                    y: y + 6.5,
+                    size: 8.5,
+                    font: fontBold,
+                    color: colorTexto
+                });
+                currentX += colsHermanos[0].width;
+
+                // Rol
+                currentPage.drawText(truncarTexto(rolTexto, 28), {
+                    x: currentX + 8,
+                    y: y + 6.5,
+                    size: 8,
+                    font: fontRegular,
+                    color: colorSecundario
+                });
+                currentX += colsHermanos[1].width;
+
+                // Grupo
+                currentPage.drawText(grupoTexto, {
+                    x: currentX + 8,
+                    y: y + 6.5,
+                    size: 8,
+                    font: fontRegular,
+                    color: colorTexto
+                });
+                currentX += colsHermanos[2].width;
+
+                // Teléfono
+                currentPage.drawText(truncarTexto(telTexto, 22), {
+                    x: currentX + 8,
+                    y: y + 6.5,
+                    size: 8,
+                    font: fontRegular,
+                    color: colorTexto
+                });
+                currentX += colsHermanos[3].width;
+
+                // Inventario
+                currentPage.drawText(truncarTexto(invTexto, 18), {
+                    x: currentX + 8,
+                    y: y + 6.5,
+                    size: 8,
+                    font: fontRegular,
+                    color: colorSecundario
+                });
+
+                y -= ROW_HEIGHT;
+            });
+        }
+
         // 6. Pie de página en todas las hojas
         const allPages = pdfDoc.getPages();
         allPages.forEach((page, idx) => {
@@ -504,7 +515,7 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
         const urlBlob = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = urlBlob;
-        a.download = `Hermanos_Aptos_y_Puntos_Publica_${hoyStr}.pdf`;
+        a.download = `Puntos_y_Hermanos_Aptos_Publica_${hoyStr}.pdf`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -513,7 +524,7 @@ export const exportarInformePublicaPDF = async (apiUrl) => {
         Swal.fire({
             icon: 'success',
             title: '¡Informe descargado!',
-            text: `Se descargó el PDF con ${publicadoresAptos.length} hermanos habilitados y ${puntos.length} puntos de la congregación.`,
+            text: `Se descargó el PDF con ${puntos.length} puntos de la congregación y ${publicadoresAptos.length} hermanos habilitados.`,
             confirmButtonColor: 'var(--bs-primary)'
         });
 
