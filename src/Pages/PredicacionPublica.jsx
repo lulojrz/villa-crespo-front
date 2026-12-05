@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useCallback, useRef, useContext } from 'react';
+import { Link } from 'react-router-dom';
 import Header from '../Components/Header';
 import Swal from 'sweetalert2';
 import { puedeAdministrarPublica } from '../utils/permisos';
 import { NumerosContext } from '../context/NumerosContext';
+import { useAuth } from '../context/AuthContext';
 import SockJS from 'sockjs-client';
 import { Client } from '@stomp/stompjs';
 
@@ -51,15 +53,20 @@ const API = import.meta.env.VITE_API_URL;
 /* ───────── componente principal ───────── */
 const PredicacionPublica = () => {
     const { authFetch } = useContext(NumerosContext);
+    const { currentUser } = useAuth();
 
-    const usuarioActual = localStorage.getItem('usuario');
-    const privilegio    = localStorage.getItem('privilegio') || '';
-    const asignacion    = localStorage.getItem('asignacion') || '';
+    const usuarioActual = currentUser?.usuario || localStorage.getItem('usuario') || '';
+    const privilegio    = currentUser?.privilegio || localStorage.getItem('privilegio') || '';
+    const asignacion    = currentUser?.asignacion || localStorage.getItem('asignacion') || '';
     const esAdmin       = puedeAdministrarPublica(privilegio, asignacion);
-    const estaHabilitado = localStorage.getItem('habilitacionPublica') === 'true';
+    const estaHabilitado = Boolean(
+        currentUser?.habilitacionPublica ??
+        currentUser?.aptoPredicacionPublica ??
+        (localStorage.getItem('habilitacionPublica') === 'true')
+    );
 
-    const [turnos,   setTurnos]   = useState([]);
-    const [loading,  setLoading]  = useState(true);
+    const [turnos, setTurnos] = useState([]);
+    const [loading, setLoading] = useState(true);
     const [errorTurnos, setErrorTurnos] = useState(false);
     const [mesSeleccionado, setMesSeleccionado] = useState(() => {
         const hoy = new Date();
@@ -78,6 +85,7 @@ const PredicacionPublica = () => {
     const [hermanosCarrito, setHermanosCarrito] = useState([]);
     const [cargandoHermanos, setCargandoHermanos] = useState(false);
     const [errorHermanos, setErrorHermanos] = useState(false);
+    const hermanosCargadosRef = useRef(false);
 
     /* carga las semanas que cubren el mes visible */
     const fetchTurnos = useCallback(async () => {
@@ -146,16 +154,19 @@ const PredicacionPublica = () => {
     };
 
     const turnosDelDia = turnos.filter(turno => String(turno.fecha).slice(0, 10) === diaActivo);
+
     const turnoTieneCupo = (turno) => {
         const participantes = [turno.publicador1, turno.publicador2, turno.publicador3, turno.publicador4].filter(Boolean);
         return participantes.length < 4;
     };
+
     const turnoEsPropio = (turno) => {
         return [turno.publicador1, turno.publicador2, turno.publicador3, turno.publicador4]
             .some(participante => participante?.usuario === usuarioActual);
     };
-    const turnoDisponibleOPropio = (turno) => turnoTieneCupo(turno) || turnoEsPropio(turno);
+
     const turnoDePunto = (turno) => String(turno.punto?.id ?? turno.punto?.nombre ?? 'sin-punto');
+
     const puntosDelDia = Array.from(
         turnosDelDia.reduce((grupos, turno) => {
             const key = turnoDePunto(turno);
@@ -175,9 +186,14 @@ const PredicacionPublica = () => {
             return grupos;
         }, new Map()).values()
     ).sort((a, b) => (a.punto?.nombre || '').localeCompare(b.punto?.nombre || '', 'es', { sensitivity: 'base' }));
+
+    // Mostrar todos los turnos del punto seleccionado ordenados por hora de inicio
     const turnosDia = puntoActivo
-        ? turnosDelDia.filter(turno => turnoDePunto(turno) === puntoActivo && turnoDisponibleOPropio(turno))
+        ? turnosDelDia
+            .filter(turno => turnoDePunto(turno) === puntoActivo)
+            .sort((a, b) => String(a.horaInicio || '').localeCompare(String(b.horaInicio || '')))
         : [];
+
     const contarDisponibles = (fecha) => turnos.filter(turno => {
         if (String(turno.fecha).slice(0, 10) !== fecha) return false;
         return turnoTieneCupo(turno);
@@ -187,11 +203,12 @@ const PredicacionPublica = () => {
     useEffect(() => {
         let stompClient = null;
         try {
-            const token = localStorage.getItem('token');
-            const socket = new SockJS(`${API}/ws-turnos`);
             stompClient = new Client({
-                webSocketFactory: () => socket,
-                connectHeaders: token ? { Authorization: `Bearer ${token}` } : {},
+                webSocketFactory: () => new SockJS(`${API}/ws-turnos`),
+                beforeConnect: () => {
+                    const token = localStorage.getItem('token');
+                    stompClient.connectHeaders = token ? { Authorization: `Bearer ${token}` } : {};
+                },
                 reconnectDelay: 5000,
                 onConnect: () => {
                     stompClient.subscribe('/topic/turnos', () => {
@@ -212,22 +229,25 @@ const PredicacionPublica = () => {
     }, [fetchTurnos]);
 
     /* ── cargar hermanos con carrito o banner ── */
-    const cargarHermanos = useCallback(async () => {
-        if (hermanosCarrito.length > 0) return;
+    const cargarHermanos = useCallback(async (forzar = false) => {
+        if (hermanosCargadosRef.current && !forzar) return;
         setCargandoHermanos(true);
         setErrorHermanos(false);
         try {
             const res = await authFetch(`${API}/usuarios`);
             const data = await res.json();
-            const filtrados = (Array.isArray(data) ? data : []).filter(u => u.carrito || u.banner);
+            const filtrados = (Array.isArray(data) ? data : [])
+                .filter(u => u.carrito || u.banner)
+                .sort((a, b) => `${a.apellido || ''} ${a.nombre || ''}`.localeCompare(`${b.apellido || ''} ${b.nombre || ''}`, 'es'));
             setHermanosCarrito(filtrados);
+            hermanosCargadosRef.current = true;
         } catch (err) {
             console.error("Error al cargar hermanos con carrito/banner:", err);
             setErrorHermanos(true);
         } finally {
             setCargandoHermanos(false);
         }
-    }, [hermanosCarrito.length, authFetch]);
+    }, [authFetch]);
 
     useEffect(() => {
         let activo = true;
@@ -294,11 +314,8 @@ const PredicacionPublica = () => {
 
         setAccionId(turnoId);
         try {
-            // Uso directo de fetch para leer mensajes de error 400 del backend (ej. turno lleno)
-            const token = localStorage.getItem('token');
-            const res = await fetch(`${API}/api/turnos/anotarse/${turnoId}`, {
-                method: 'PUT',
-                headers: token ? { Authorization: `Bearer ${token}` } : {}
+            const res = await authFetch(`${API}/api/turnos/anotarse/${turnoId}`, {
+                method: 'PUT'
             });
 
             if (res.ok) {
@@ -315,7 +332,7 @@ const PredicacionPublica = () => {
             }
         } catch (err) {
             console.error("Error al interactuar con el turno:", err);
-            Swal.fire({ icon: 'error', title: 'Sin conexión', text: 'No se pudo conectar con el servidor.' });
+            Swal.fire({ icon: 'error', title: 'Atención', text: err.message || 'No se pudo conectar con el servidor.' });
         } finally {
             setAccionId(null);
         }
@@ -336,14 +353,14 @@ const PredicacionPublica = () => {
         <>
             <Header />
             <main className="bg-body-tertiary min-vh-100 pb-5">
-                <div className="container py-4" style={{ maxWidth: '900px' }}>
+                <div className="container py-4 px-3" style={{ maxWidth: '900px' }}>
 
                     {/* ── Encabezado ── */}
                     <div className="mb-4">
                         <p className="text-primary fw-bold text-uppercase mb-1" style={{ fontSize: '0.8rem', letterSpacing: '1px' }}>
                             CONGREGACIÓN VILLA CRESPO
                         </p>
-                        <h1 className="fw-bold text-body" style={{ fontSize: '2rem' }}>
+                        <h1 className="fw-bold text-body fs-2">
                             <i className="bi bi-calendar3 me-2 text-primary"></i>
                             Predicación Pública
                         </h1>
@@ -357,6 +374,7 @@ const PredicacionPublica = () => {
                         <div className="card-body p-3 p-md-4">
                             <div className="d-flex align-items-center justify-content-between gap-2 mb-3">
                                 <button
+                                    type="button"
                                     className="btn btn-outline-secondary rounded-circle d-flex align-items-center justify-content-center"
                                     style={{ width: 38, height: 38 }}
                                     onClick={() => cambiarMes(desplazarMes(mesSeleccionado, -1))}
@@ -371,6 +389,7 @@ const PredicacionPublica = () => {
                                 </div>
 
                                 <button
+                                    type="button"
                                     className="btn btn-outline-secondary rounded-circle d-flex align-items-center justify-content-center"
                                     style={{ width: 38, height: 38 }}
                                     onClick={() => cambiarMes(desplazarMes(mesSeleccionado, 1))}
@@ -384,6 +403,7 @@ const PredicacionPublica = () => {
                             <div className="d-flex justify-content-end mb-2">
                                 {mesSeleccionado !== mesActual && (
                                     <button
+                                        type="button"
                                         className="btn btn-link btn-sm p-0 text-primary text-decoration-none"
                                         onClick={irAHoy}
                                     >
@@ -426,7 +446,7 @@ const PredicacionPublica = () => {
                                             <span className="fw-semibold">{fecha.getDate()}</span>
                                             {cantidad > 0 && (
                                                 <span className={`small ${activo ? 'text-white' : 'text-primary'}`} style={{ fontSize: '0.68rem' }}>
-                                                    {cantidad} {cantidad === 1 ? 'turno' : 'turnos'}
+                                                    {cantidad} <span className="d-none d-sm-inline">{cantidad === 1 ? 'turno' : 'turnos'}</span>
                                                 </span>
                                             )}
                                             {esHoy && <span className="small" style={{ fontSize: '0.62rem' }}>Hoy</span>}
@@ -442,7 +462,7 @@ const PredicacionPublica = () => {
 
                     {!estaHabilitado && (
                         <div className="alert alert-warning border-0 shadow-sm rounded-4 mb-4 p-3 d-flex align-items-center gap-3">
-                            <i className="bi bi-info-circle-fill text-warning fs-3"></i>
+                            <i className="bi bi-info-circle-fill text-warning fs-3 flex-shrink-0"></i>
                             <div>
                                 <div className="fw-bold">Visualización de Turnos</div>
                                 <div className="small text-body-secondary">
@@ -456,7 +476,7 @@ const PredicacionPublica = () => {
                     <div className="mb-3">
                         <div className="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mb-3">
                             <div>
-                                <h5 className="fw-bold text-body mb-1">
+                                <h5 className="fw-bold text-body mb-1 text-capitalize">
                                     {new Date(`${diaActivo}T12:00:00`).toLocaleDateString('es-AR', {
                                         weekday: 'long',
                                         day: '2-digit',
@@ -513,12 +533,12 @@ const PredicacionPublica = () => {
                                             >
                                                 <span className="d-flex align-items-center justify-content-between gap-2">
                                                     <span className="d-flex align-items-center gap-2">
-                                                        <i className="bi bi-geo-alt-fill"></i>
+                                                        <i className="bi bi-geo-alt-fill flex-shrink-0"></i>
                                                         <span className="fw-semibold">{grupo.punto?.nombre || 'Punto sin nombre'}</span>
                                                     </span>
-                                                    <span className={`badge rounded-pill ${activo ? 'bg-white text-primary' : grupo.disponibles ? 'bg-primary-subtle text-primary' : 'bg-body-secondary text-body-secondary'}`}>
+                                                    <span className={`badge rounded-pill flex-shrink-0 ${activo ? 'bg-white text-primary' : grupo.disponibles ? 'bg-primary-subtle text-primary' : 'bg-body-secondary text-body-secondary'}`}>
                                                         {grupo.disponibles
-                                                            ? `${grupo.disponibles} ${grupo.disponibles === 1 ? 'turno disponible' : 'turnos disponibles'}`
+                                                            ? `${grupo.disponibles} ${grupo.disponibles === 1 ? 'disponible' : 'disponibles'}`
                                                             : grupo.miTurno ? 'Completo · anotado' : 'Completo'}
                                                     </span>
                                                 </span>
@@ -535,6 +555,7 @@ const PredicacionPublica = () => {
                         )}
                     </div>
 
+                    {/* ── Turnos del punto seleccionado ── */}
                     {puntoActivo && (loading ? (
                         <div className="d-flex justify-content-center py-5">
                             <div className="spinner-border text-primary" role="status">
@@ -551,11 +572,9 @@ const PredicacionPublica = () => {
                     ) : turnosDia.length === 0 ? (
                         <div className="card border-0 shadow-sm rounded-4 bg-body">
                             <div className="card-body text-center py-5">
-                                <i className={`bi ${turnosDelDia.length > 0 ? 'bi-person-check' : 'bi-calendar-x'} fs-1 text-body-tertiary mb-3 d-block`}></i>
+                                <i className="bi bi-calendar-x fs-1 text-body-tertiary mb-3 d-block"></i>
                                 <h6 className="text-body-secondary fw-semibold mb-1">
-                                    {turnosDia.length === 0 && turnosDelDia.some(turno => turnoDePunto(turno) === puntoActivo)
-                                        ? 'No quedan cupos disponibles en este punto'
-                                        : 'Sin turnos disponibles en este punto'}
+                                    Sin turnos en este punto
                                 </h6>
                                 <p className="text-body-tertiary small mb-0">
                                     Revisá otro punto o elegí otra fecha del calendario.<br />
@@ -575,9 +594,8 @@ const PredicacionPublica = () => {
                                     <div
                                         key={turno.id}
                                         className={`card border-0 shadow-sm rounded-4 bg-body ${miTurno ? 'border-start border-4 border-primary' : ''}`}
-                                        style={miTurno ? { borderLeftColor: '#0d6efd !important' } : {}}
                                     >
-                                        <div className="card-body p-4">
+                                        <div className="card-body p-3 p-md-4">
                                             <div className="d-flex align-items-start justify-content-between gap-3 mb-3">
                                                 <div>
                                                     <div className="d-flex align-items-center gap-2 mb-1">
@@ -599,7 +617,7 @@ const PredicacionPublica = () => {
                                                         {turno.punto?.nombre || 'Punto sin nombre'}
                                                     </h6>
                                                     {turno.punto?.direccion && (
-                                                        <small className="text-body-secondary ms-4 ps-1">
+                                                        <small className="text-body-secondary ms-4 ps-1 d-block">
                                                             {turno.punto.direccion}
                                                         </small>
                                                     )}
@@ -625,7 +643,7 @@ const PredicacionPublica = () => {
                                                 </div>
                                             )}
 
-                                            <div className="d-flex align-items-center justify-content-between gap-3">
+                                            <div className="d-flex flex-column flex-sm-row align-items-stretch align-items-sm-center justify-content-between gap-2">
                                                 <div className="d-flex align-items-center gap-2 flex-wrap">
                                                     <span className={`badge rounded-pill ${
                                                         lleno
@@ -655,9 +673,10 @@ const PredicacionPublica = () => {
                                                     )}
                                                 </div>
 
-                                                <div className="flex-shrink-0">
+                                                <div className="flex-shrink-0 d-grid d-sm-block">
                                                     {miTurno ? (
                                                         <button
+                                                            type="button"
                                                             className="btn btn-outline-danger rounded-pill btn-sm px-3 fw-semibold"
                                                             onClick={() => toggleAnotarse(turno, true)}
                                                             disabled={cargando}
@@ -669,6 +688,7 @@ const PredicacionPublica = () => {
                                                         </button>
                                                     ) : (
                                                         <button
+                                                            type="button"
                                                             className={`btn rounded-pill btn-sm px-3 fw-semibold ${lleno ? 'btn-secondary' : 'btn-primary'}`}
                                                             onClick={() => toggleAnotarse(turno, false)}
                                                             disabled={lleno || cargando}
@@ -693,8 +713,8 @@ const PredicacionPublica = () => {
 
                     {/* ── Hermanos con carrito o banner ── */}
                     <section className="card border-0 shadow-sm rounded-4 mt-4 bg-body" aria-labelledby="hermanos-carrito-titulo">
-                        <div className="card-header bg-transparent border-0 py-3 px-4">
-                            <div className="d-flex align-items-center gap-2">
+                        <div className="card-header bg-transparent border-0 py-3 px-3 px-md-4">
+                            <div className="d-flex align-items-center gap-2 flex-wrap">
                                 <span className="fs-5">🛒</span>
                                 <h2 id="hermanos-carrito-titulo" className="fw-semibold text-body fs-6 mb-0">
                                     Hermanos con carrito o banner
@@ -704,7 +724,7 @@ const PredicacionPublica = () => {
                                 </span>
                             </div>
                         </div>
-                        <div className="card-body pt-0 px-4 pb-4">
+                        <div className="card-body pt-0 px-3 px-md-4 pb-4">
                             <p className="text-body-secondary small mb-3">
                                 Si necesitás compañero/a para un turno, podés contactar directamente a los hermanos que tienen carrito o banner propio.
                                 <strong className="text-danger ms-1">Nunca vayas solo/a a predicar.</strong>
@@ -718,7 +738,7 @@ const PredicacionPublica = () => {
                             ) : errorHermanos ? (
                                 <div className="alert alert-danger d-flex justify-content-between align-items-center gap-2 mb-0">
                                     <span className="small">No se pudo cargar la lista de hermanos.</span>
-                                    <button type="button" className="btn btn-sm btn-outline-danger flex-shrink-0" onClick={cargarHermanos}>
+                                    <button type="button" className="btn btn-sm btn-outline-danger flex-shrink-0" onClick={() => cargarHermanos(true)}>
                                         Reintentar
                                     </button>
                                 </div>
@@ -780,7 +800,7 @@ const PredicacionPublica = () => {
 
                     {/* ── Acceso rápido admin ── */}
                     {esAdmin && (
-                        <div className="mt-4 p-3 rounded-4 bg-body border d-flex align-items-center justify-content-between gap-3">
+                        <div className="mt-4 p-3 rounded-4 bg-body border d-flex flex-column flex-sm-row align-items-stretch align-items-sm-center justify-content-between gap-3">
                             <div>
                                 <div className="fw-semibold text-body">
                                     <i className="bi bi-gear-fill text-primary me-2"></i>
@@ -790,9 +810,9 @@ const PredicacionPublica = () => {
                                     Desde aquí podés configurar horarios, plantillas y generar los turnos semanales.
                                 </small>
                             </div>
-                            <a href="/admin" className="btn btn-outline-primary rounded-pill btn-sm px-3 fw-semibold flex-shrink-0">
+                            <Link to="/admin" className="btn btn-outline-primary rounded-pill btn-sm px-3 fw-semibold flex-shrink-0 text-center">
                                 Ir al admin
-                            </a>
+                            </Link>
                         </div>
                     )}
 
