@@ -124,6 +124,49 @@ const PredicacionPublica = () => {
         };
     }, [fetchTurnos]);
 
+    const fetchTurnosRef = useRef(fetchTurnos);
+    useEffect(() => {
+        fetchTurnosRef.current = fetchTurnos;
+    }, [fetchTurnos]);
+
+    /* WebSocket en vivo actualiza el mes visible sin reconectar al cambiar de mes */
+    useEffect(() => {
+        let stompClient = null;
+        let intentosFallidos = 0;
+
+        try {
+            stompClient = new Client({
+                webSocketFactory: () => new SockJS(`${API}/ws-turnos`),
+                beforeConnect: () => {
+                    const token = localStorage.getItem('token');
+                    stompClient.connectHeaders = token ? { Authorization: `Bearer ${token}` } : {};
+                },
+                reconnectDelay: 10000,
+                onConnect: () => {
+                    intentosFallidos = 0;
+                    stompClient.subscribe('/topic/turnos', () => {
+                        fetchTurnosRef.current();
+                    });
+                },
+                onWebSocketClose: () => {
+                    intentosFallidos += 1;
+                    if (intentosFallidos >= 3 && stompClient) {
+                        stompClient.deactivate();
+                    }
+                }
+            });
+            stompClient.activate();
+        } catch (e) {
+            console.error("Error de WebSocket:", e);
+        }
+
+        return () => {
+            if (stompClient) {
+                stompClient.deactivate();
+            }
+        };
+    }, []);
+
     const cambiarMes = (nuevoMes) => {
         if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(nuevoMes)) return;
         const hoy = formatearFecha(new Date());
@@ -187,7 +230,6 @@ const PredicacionPublica = () => {
         }, new Map()).values()
     ).sort((a, b) => (a.punto?.nombre || '').localeCompare(b.punto?.nombre || '', 'es', { sensitivity: 'base' }));
 
-    // Mostrar todos los turnos del punto seleccionado ordenados por hora de inicio
     const turnosDia = puntoActivo
         ? turnosDelDia
             .filter(turno => turnoDePunto(turno) === puntoActivo)
@@ -198,35 +240,6 @@ const PredicacionPublica = () => {
         if (String(turno.fecha).slice(0, 10) !== fecha) return false;
         return turnoTieneCupo(turno);
     }).length;
-
-    /* WebSocket en vivo actualiza el mes visible */
-    useEffect(() => {
-        let stompClient = null;
-        try {
-            stompClient = new Client({
-                webSocketFactory: () => new SockJS(`${API}/ws-turnos`),
-                beforeConnect: () => {
-                    const token = localStorage.getItem('token');
-                    stompClient.connectHeaders = token ? { Authorization: `Bearer ${token}` } : {};
-                },
-                reconnectDelay: 5000,
-                onConnect: () => {
-                    stompClient.subscribe('/topic/turnos', () => {
-                        fetchTurnos();
-                    });
-                }
-            });
-            stompClient.activate();
-        } catch (e) {
-            console.error("Error de WebSocket:", e);
-        }
-
-        return () => {
-            if (stompClient) {
-                stompClient.deactivate();
-            }
-        };
-    }, [fetchTurnos]);
 
     /* ── cargar hermanos con carrito o banner ── */
     const cargarHermanos = useCallback(async (forzar = false) => {
