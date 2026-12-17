@@ -1,7 +1,7 @@
-﻿import React, { createContext, useState, useEffect, useCallback, useMemo } from 'react'
-import Swal from 'sweetalert2'
+﻿import React, { createContext, useState, useEffect, useCallback, useMemo } from 'react';
+import Swal from 'sweetalert2';
 
-export const NumerosContext = createContext()
+export const NumerosContext = createContext();
 
 const hasValidToken = () => {
     const token = localStorage.getItem('token');
@@ -15,19 +15,20 @@ const hasValidToken = () => {
 };
 
 export const NumerosProvider = ({ children }) => {
+    const [numero, setNumero] = useState(null);
+    const [numeros, setNumeros] = useState([]);
+    const [error, setError] = useState(false);
+    const [loading, setLoading] = useState(true);
+    const [isAuthenticated, setIsAuth] = useState(() => hasValidToken());
+    const [seleccionado, setSeleccionado] = useState(null);
 
-    const [numero, setNumero] = useState()
-    const [numeros, setNumeros] = useState([])
-    const [error, setError] = useState(false)
-    const [loading, setLoading] = useState(true)
-    const [isAuthenticated, setIsAuth] = useState(() => hasValidToken())
-    const [seleccionado, setSeleccionado] = useState(null)
-    const [busqueda, setBusqueda] = useState("")
-    const [filtroTerritorio, setFiltroTerritorio] = useState("")
-    const [filtroEdificio, setFiltroEdificio] = useState("")
-    const [filtroReservado, setFiltroReservado] = useState("")
-    const [filtroFechaDesde, setFiltroFechaDesde] = useState("")
-    const [filtroFechaHasta, setFiltroFechaHasta] = useState("")
+    const [busqueda, setBusqueda] = useState('');
+    const [filtroTerritorio, setFiltroTerritorio] = useState('');
+    const [filtroEdificio, setFiltroEdificio] = useState('');
+    const [filtroUltUsuario, setFiltroUltUsuario] = useState('');
+    const [filtroFechaDesde, setFiltroFechaDesde] = useState('');
+    const [filtroFechaHasta, setFiltroFechaHasta] = useState('');
+
     const [theme, setTheme] = useState(() => {
         return localStorage.getItem('theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
     });
@@ -41,7 +42,7 @@ export const NumerosProvider = ({ children }) => {
     const [territorios, setTerritorios] = useState([]);
     const [loadingTerritorios, setLoadingTerritorios] = useState(false);
 
-    const api = `${import.meta.env.VITE_API_URL}`;
+    const api = `${import.meta.env.VITE_API_URL}`.replace(/\/+$/, '');
 
     // Fetch autenticado con JWT
     const authFetch = useCallback(async (url, options = {}) => {
@@ -121,7 +122,7 @@ export const NumerosProvider = ({ children }) => {
             setTerritorios(data);
             return data;
         } catch (e) {
-            console.error("Error al cargar territorios:", e);
+            console.error('Error al cargar territorios:', e);
         } finally {
             setLoadingTerritorios(false);
         }
@@ -143,12 +144,27 @@ export const NumerosProvider = ({ children }) => {
         }
     }, [api, authFetch]);
 
-    // Solo carga los datos cuando hay un JWT válido; si cierra sesión, limpia el estado
+    // Selecciona un número aleatorio disponible (prioriza tocar !== false)
+    const obtenerNumeroAleatorio = useCallback(() => {
+        setNumeros(actuales => {
+            const candidatos = actuales.filter(n => n.tocar !== false);
+            const pool = candidatos.length > 0 ? candidatos : actuales;
+            if (pool.length === 0) {
+                setNumero(null);
+                return actuales;
+            }
+            const indice = Math.floor(Math.random() * pool.length);
+            setNumero(pool[indice]);
+            return actuales;
+        });
+    }, []);
+
     useEffect(() => {
         if (isAuthenticated && hasValidToken()) {
             cargarProductos();
         } else {
             setNumeros([]);
+            setNumero(null);
             setTerritorios([]);
             setLoading(false);
         }
@@ -156,6 +172,7 @@ export const NumerosProvider = ({ children }) => {
 
     const actualizarNumero = async (objetoActualizado) => {
         setNumeros(prev => prev.map(n => n.id === objetoActualizado.id ? objetoActualizado : n));
+        setNumero(prev => (prev?.id === objetoActualizado.id ? objetoActualizado : prev));
 
         try {
             await authFetch(`${api}/api/editar/${objetoActualizado.id}`, {
@@ -179,12 +196,9 @@ export const NumerosProvider = ({ children }) => {
     const productosFiltrados = useMemo(() => {
         return numeros.filter((num) => {
             const matchesDireccion = num?.direccion?.toLowerCase().includes(busqueda.toLowerCase()) ?? false;
-            const matchesTerritorio = filtroTerritorio === "" || (num?.territorio && num.territorio.toString().toLowerCase() === filtroTerritorio.toLowerCase());
-            const matchesEdificio = filtroEdificio === "" || (num?.edificio && num.edificio.toString().toLowerCase() === filtroEdificio.toLowerCase());
-
-            let matchesReservado = true;
-            if (filtroReservado === "si") matchesReservado = num?.reservado === true;
-            if (filtroReservado === "no") matchesReservado = num?.reservado === false;
+            const matchesTerritorio = filtroTerritorio === '' || (num?.territorio && num.territorio.toString().toLowerCase() === filtroTerritorio.toLowerCase());
+            const matchesEdificio = filtroEdificio === '' || (num?.edificio && num.edificio.toString().toLowerCase() === filtroEdificio.toLowerCase());
+            const matchesUltUsuario = filtroUltUsuario === '' || (num?.ultUsuario?.usuario && num.ultUsuario.usuario.toLowerCase() === filtroUltUsuario.toLowerCase());
 
             let matchesFecha = true;
             if (filtroFechaDesde || filtroFechaHasta) {
@@ -197,7 +211,7 @@ export const NumerosProvider = ({ children }) => {
                 }
             }
 
-            return matchesDireccion && matchesTerritorio && matchesEdificio && matchesReservado && matchesFecha;
+            return matchesDireccion && matchesTerritorio && matchesEdificio && matchesUltUsuario && matchesFecha;
         }).sort((a, b) => {
             const terrA = String(a.territorio || '');
             const terrB = String(b.territorio || '');
@@ -208,12 +222,12 @@ export const NumerosProvider = ({ children }) => {
             const edificioB = String(b.edificio || '');
             return edificioA.localeCompare(edificioB, undefined, { numeric: true, sensitivity: 'base' });
         });
-    }, [numeros, busqueda, filtroTerritorio, filtroEdificio, filtroReservado, filtroFechaDesde, filtroFechaHasta]);
+    }, [numeros, busqueda, filtroTerritorio, filtroEdificio, filtroUltUsuario, filtroFechaDesde, filtroFechaHasta]);
 
     const eliminarNumero = async (id) => {
         const result = await Swal.fire({
             title: '¿Estás seguro?',
-            text: "Deseas eliminar este número? Esta acción no se puede revertir.",
+            text: '¿Deseas eliminar este número? Esta acción no se puede revertir.',
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: 'var(--bs-primary)',
@@ -260,94 +274,12 @@ export const NumerosProvider = ({ children }) => {
         }
     };
 
-    const actualizarReserva = async (filtrados, usuarioSeleccionado) => {
-        const d = new Date();
-        const year = d.getFullYear();
-        const month = String(d.getMonth() + 1).padStart(2, '0');
-        const day = String(d.getDate()).padStart(2, '0');
-        const hours = String(d.getHours()).padStart(2, '0');
-        const minutes = String(d.getMinutes()).padStart(2, '0');
-        const seconds = String(d.getSeconds()).padStart(2, '0');
-        const currentDate = `${year}-${month}-${day}T${hours}:${minutes}:${seconds}`;
-
-        const filtraditos = filtrados.map((num) => ({
-            ...num,
-            reservado: true,
-            fechaReserva: currentDate,
-            ultUsuario: num.ultUsuario && num.ultUsuario.usuario ? { usuario: num.ultUsuario.usuario } : null,
-            reservadoA: usuarioSeleccionado ? { usuario: usuarioSeleccionado.usuario } : null,
-            tocar: num.tocar !== undefined ? num.tocar : true
-        }));
-
-        setNumeros(prev => prev.map(n => {
-            const updated = filtraditos.find(f => f.id === n.id);
-            return updated ? updated : n;
-        }));
-
-        try {
-            await ejecutarEnLotes(filtraditos, (num) =>
-                authFetch(`${api}/api/editar/${num.id}`, {
-                    method: 'PUT',
-                    body: JSON.stringify(num)
-                })
-            );
-
-            Toast.fire({
-                icon: 'success',
-                title: 'Números reservados con éxito'
-            });
-        } catch (err) {
-            Toast.fire({
-                icon: 'error',
-                title: 'Error en el servidor al guardar reservas'
-            });
-            cargarProductos();
-        }
-    };
-
-    const sacarReservados = async (filtrados) => {
-        const noReservados = filtrados.map((num) => ({
-            ...num,
-            reservado: false,
-            reservadoA: null,
-            fechaReserva: null,
-            ultUsuario: num.ultUsuario && num.ultUsuario.usuario ? { usuario: num.ultUsuario.usuario } : null,
-            tocar: num.tocar !== undefined ? num.tocar : true
-        }));
-
-        setNumeros(prev => prev.map(n => {
-            const updated = noReservados.find(f => f.id === n.id);
-            return updated ? updated : n;
-        }));
-
-        try {
-            await ejecutarEnLotes(noReservados, (num) =>
-                authFetch(`${api}/api/editar/${num.id}`, {
-                    method: 'PUT',
-                    body: JSON.stringify(num)
-                })
-            );
-
-            Toast.fire({
-                icon: 'success',
-                title: 'Reservados sacados con éxito'
-            });
-        } catch (err) {
-            Toast.fire({
-                icon: 'error',
-                title: 'Error en el servidor al liberar reservas'
-            });
-            cargarProductos();
-        }
-    };
-
     const reiniciarContesta = async (filtrados) => {
         const reiniciados = filtrados.map((num) => ({
             ...num,
             contesta: false,
             tocar: num.tocar !== undefined ? num.tocar : true,
-            ultUsuario: num.ultUsuario && num.ultUsuario.usuario ? { usuario: num.ultUsuario.usuario } : null,
-            reservadoA: num.reservadoA && num.reservadoA.usuario ? { usuario: num.reservadoA.usuario } : null
+            ultUsuario: num.ultUsuario?.usuario ? { usuario: num.ultUsuario.usuario } : null
         }));
 
         setNumeros(prev => prev.map(n => {
@@ -371,12 +303,13 @@ export const NumerosProvider = ({ children }) => {
 
     return (
         <NumerosContext.Provider value={{
-            numero, setNumero, actualizarNumero, numeros, setNumeros, error, loading,
+            numero, setNumero, obtenerNumeroAleatorio,
+            actualizarNumero, numeros, setNumeros, error, loading,
             isAuthenticated, setIsAuth, eliminarNumero, seleccionado, setSeleccionado,
             agregarNumero, cargarProductos, productosFiltrados, busqueda, setBusqueda,
             filtroTerritorio, setFiltroTerritorio, filtroEdificio, setFiltroEdificio,
-            filtroReservado, setFiltroReservado, filtroFechaDesde, setFiltroFechaDesde,
-            filtroFechaHasta, setFiltroFechaHasta, actualizarReserva, sacarReservados,
+            filtroUltUsuario, setFiltroUltUsuario,
+            filtroFechaDesde, setFiltroFechaDesde, filtroFechaHasta, setFiltroFechaHasta,
             reiniciarContesta, theme, setTheme,
             isSearchOpen, setIsSearchOpen, abrirBuscador, cerrarBuscador,
             territorios, setTerritorios, loadingTerritorios, cargarTerritorios,
