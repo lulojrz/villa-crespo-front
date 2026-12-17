@@ -183,32 +183,38 @@ const Home = () => {
                 </Link>
               </div>
 
-              {/* Botón Llamados Telefónicos — Próximamente */}
+              {/* Botón Llamados Telefónicos */}
               <div className="col-12 col-md-6">
-                <div
-                  className="btn bg-body-secondary text-body-secondary w-100 text-start shadow-sm d-flex justify-content-between align-items-center"
-                  style={{ borderRadius: '12px', padding: '24px 20px', opacity: 0.85, cursor: 'default' }}
+                <Link
+                  to="/telefonica"
+                  className="btn btn-primary w-100 text-start shadow-sm d-flex justify-content-between align-items-center text-decoration-none"
+                  style={{ borderRadius: '12px', padding: '24px 20px', transition: 'transform 0.2s' }}
+                  onMouseOver={e => e.currentTarget.style.transform = 'scale(1.02)'}
+                  onMouseOut={e => e.currentTarget.style.transform = 'scale(1)'}
                 >
                   <div className="d-flex align-items-center fw-bold fs-5">
                     <i className="bi bi-telephone-fill me-3 fs-4"></i>
-                    Llamados Telefónicos
+                     Predicacion telefónica
                   </div>
-                  <span className="badge bg-light text-secondary rounded-pill" style={{ fontSize: '0.7rem' }}>Próximamente</span>
-                </div>
+                  <i className="bi bi-chevron-right fs-5 fw-bold"></i>
+                </Link>
               </div>
 
-              {/* Botón Territorios Personales — Próximamente */}
+              {/* Botón Territorios Personales */}
               <div className="col-12 col-md-6">
-                <div
-                  className="btn bg-body-secondary text-body-secondary w-100 text-start shadow-sm d-flex justify-content-between align-items-center"
-                  style={{ borderRadius: '12px', padding: '24px 20px', opacity: 0.85, cursor: 'default' }}
+                <Link
+                  to="/territorios-personales"
+                  className="btn btn-primary w-100 text-start shadow-sm d-flex justify-content-between align-items-center text-decoration-none"
+                  style={{ borderRadius: '12px', padding: '24px 20px', transition: 'transform 0.2s' }}
+                  onMouseOver={e => e.currentTarget.style.transform = 'scale(1.02)'}
+                  onMouseOut={e => e.currentTarget.style.transform = 'scale(1)'}
                 >
                   <div className="d-flex align-items-center fw-bold fs-5">
                     <i className="bi bi-map-fill me-3 fs-4"></i>
                     Territorios Personales
                   </div>
-                  <span className="badge bg-light text-secondary rounded-pill" style={{ fontSize: '0.7rem' }}>Próximamente</span>
-                </div>
+                  <i className="bi bi-chevron-right fs-5 fw-bold"></i>
+                </Link>
               </div>
 
               {/* Botón Administración (visible solo si tiene rol y asignación válidos) */}
@@ -237,4 +243,4 @@ const Home = () => {
   )
 }
 
-export default Home
+export default Home;

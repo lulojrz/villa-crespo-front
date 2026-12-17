@@ -88,6 +88,12 @@ function App() {
               <ProgramaPredicacion />
             </RutasProtegidas>
           } />
+          <Route path="/telefonica" element={
+            <RutasProtegidas isAuthenticated={isAuthenticated}>
+              <ProgramaPredicacion tipo="telefonica" />
+            </RutasProtegidas>
+
+          }></Route>
 
           {/* Cualquier ruta desconocida redirige al inicio */}
           <Route path="*" element={<Navigate to="/" replace />} />
