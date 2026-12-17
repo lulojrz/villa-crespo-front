@@ -1,17 +1,32 @@
 ﻿import React, { useContext } from 'react';
 import { NumerosContext } from '../context/NumerosContext';
+import { useAuth } from '../context/AuthContext';
 
 const MisLlamados = () => {
     const { numeros } = useContext(NumerosContext);
-    const loggedInUsername = localStorage.getItem('usuario');
+    const { currentUser } = useAuth();
+
+    const loggedInUsername = (currentUser?.usuario || localStorage.getItem('usuario') || '')
+        .trim()
+        .toLowerCase();
 
     const misLlamados = numeros
         .filter(n => {
-            const usuario = n.ultUsuario;
-            const nombreUsuario = typeof usuario === 'string' ? usuario : usuario?.usuario;
+            if (!loggedInUsername || !n.ultUsuario) return false;
+            const u = n.ultUsuario;
+            const nombreUsuario = (typeof u === 'string' ? u : u?.usuario || '')
+                .trim()
+                .toLowerCase();
             return nombreUsuario === loggedInUsername;
         })
         .sort((a, b) => new Date(b.ultimaFecha || 0) - new Date(a.ultimaFecha || 0));
+
+    const formatearFecha = (fecha) => {
+        if (!fecha) return 'No registrado';
+        const fechaStr = String(fecha).split('T')[0];
+        const partes = fechaStr.split('-');
+        return partes.length === 3 ? `${partes[2]}/${partes[1]}/${partes[0]}` : fecha;
+    };
 
     return (
         <div className="mt-4">
@@ -36,16 +51,7 @@ const MisLlamados = () => {
                                     <tr key={llamado.id}>
                                         <td>{llamado.numero}</td>
                                         <td>{llamado.direccion}</td>
-                                        <td>
-                                            {llamado.ultimaFecha 
-                                                ? (() => {
-                                                    const fechaStr = llamado.ultimaFecha.split('T')[0];
-                                                    const partes = fechaStr.split('-');
-                                                    return partes.length === 3 ? `${partes[2]}/${partes[1]}/${partes[0]}` : llamado.ultimaFecha;
-                                                })()
-                                                : "No registrado"
-                                            }
-                                        </td>
+                                        <td>{formatearFecha(llamado.ultimaFecha)}</td>
                                         <td>
                                             {llamado.contesta ? (
                                                 <span className="badge bg-success">Contesta</span>
@@ -76,15 +82,7 @@ const MisLlamados = () => {
                                         <strong>Dirección:</strong> {llamado.direccion}
                                     </p>
                                     <p className="card-text mb-0 text-muted small">
-                                        <strong>Fecha:</strong> {
-                                            llamado.ultimaFecha 
-                                                ? (() => {
-                                                    const fechaStr = llamado.ultimaFecha.split('T')[0];
-                                                    const partes = fechaStr.split('-');
-                                                    return partes.length === 3 ? `${partes[2]}/${partes[1]}/${partes[0]}` : llamado.ultimaFecha;
-                                                })()
-                                                : "No registrado"
-                                        }
+                                        <strong>Fecha:</strong> {formatearFecha(llamado.ultimaFecha)}
                                     </p>
                                 </div>
                             </div>
