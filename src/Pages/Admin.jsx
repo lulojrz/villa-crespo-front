@@ -165,12 +165,7 @@ const Admin = () => {
                         >
                             Mis Llamados
                         </button>
-                        <button 
-                            className={`btn flex-fill fw-semibold ${clickReservas ? 'btn-info text-white' : 'btn-outline-info'}`}
-                            onClick={() => { setClickReservas(true); setClickllamados(false); setClickeditar(false); setClickagregar(false); setClickPorEliminar(false); }}
-                        >
-                            Territorios Personales <span className="badge bg-secondary ms-1" style={{ fontSize: '0.65rem' }}>Próximamente</span>
-                        </button>
+                        
                         {isTelefonicaAdmin && (
                             <button 
                                 className={`btn flex-fill fw-semibold ${clickPorEliminar ? 'btn-danger text-white' : 'btn-outline-danger'}`}

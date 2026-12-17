@@ -91,6 +91,11 @@ const PredicacionTelefonica = ({ defaultTab = 'llamar' }) => {
     return (
         <div className="container py-4 px-3" style={{ maxWidth: '950px' }}>
             {/* Header */}
+
+            <Header>
+                
+            </Header>
+
             <div className="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center mb-4 gap-3">
                 <div className="d-flex align-items-center gap-3">
                     <Link
