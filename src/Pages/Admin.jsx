@@ -191,9 +191,8 @@ const Admin = () => {
                         <PorEliminar />
                     ) : clickllamados ? (
                         <MisLlamados />
-                    ) : clickReservas ? (
-                        <TerritoriosPersonales />
-                    ) : clickeditar && isTelefonicaAdmin ? (
+                    ) 
+                     : clickeditar && isTelefonicaAdmin ? (
                         <ListaNumeros />
                     ) : isTelefonicaAdmin && clickagregar ? (
                         <FormularioAgregar />
