@@ -3,7 +3,6 @@ import { useLocation, Link } from 'react-router-dom';
 import { NumerosContext } from '../context/NumerosContext';
 import { useAuth } from '../context/AuthContext';
 import Numeros from "../Components/Numeros";
-import TerritoriosPersonales from '../Components/TerritoriosPersonales';
 import Loading from '../Components/Loading';
 
 const PredicacionTelefonica = ({ defaultTab = 'llamar' }) => {
@@ -142,16 +141,7 @@ const PredicacionTelefonica = ({ defaultTab = 'llamar' }) => {
                             )}
                         </button>
                     </li>
-                    <li className="nav-item">
-                        <button
-                            type="button"
-                            className={`nav-link rounded-pill fw-semibold px-3 py-2 d-flex align-items-center gap-2 border-0 ${tabActiva === 'territorios' ? 'active shadow-sm' : 'text-body-secondary bg-transparent'}`}
-                            onClick={() => setTabActiva('territorios')}
-                        >
-                            <i className="bi bi-map-fill"></i>
-                            <span>Territorios Personales</span>
-                        </button>
-                    </li>
+                    
                 </ul>
             </div>
 
@@ -275,11 +265,7 @@ const PredicacionTelefonica = ({ defaultTab = 'llamar' }) => {
                 </div>
             )}
 
-            {tabActiva === 'territorios' && (
-                <div>
-                    <TerritoriosPersonales />
-                </div>
-            )}
+           
         </div>
     );
 };

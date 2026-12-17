@@ -1,19 +1,19 @@
-﻿import React, { useEffect, useState, useContext } from 'react';
+﻿import React, { useEffect, useState, useContext, useMemo } from 'react';
 import { NumerosContext } from '../context/NumerosContext';
 import PantallaNumero from './PantallaNumero';
 
 const Numeros = ({ numeroSeleccionadoId, onLimpiarSeleccionado }) => {
-    const { numeros, setNumero, numero, cambiarEstadoNumero } = useContext(NumerosContext);
+    const { numeros, setNumero, numero, actualizarNumero } = useContext(NumerosContext);
     const [objetoActivo, setObjetoActivo] = useState(null);
-    const loggedInUsername = localStorage.getItem('usuario');
 
-    const filtrador = numeros.filter((num) => {
-        const isReservedForOther = num.reservado && num.reservadoA?.usuario !== loggedInUsername;
-        return num.contesta === false && num.tocar !== false && !isReservedForOther;
-    }).sort((a, b) => new Date(a.ultimaFecha || 0) - new Date(b.ultimaFecha || 0));
+    const filtrador = useMemo(() => {
+        return numeros
+            .filter((num) => num.contesta === false && num.tocar !== false)
+            .sort((a, b) => new Date(a.ultimaFecha || 0) - new Date(b.ultimaFecha || 0));
+    }, [numeros]);
 
     useEffect(() => {
-        // Si viene un número específico seleccionado desde el buscador
+        // Si viene un número específico seleccionado desde el buscador o "Mis llamados"
         if (numeroSeleccionadoId) {
             const encontrado = numeros.find(n => n.id === numeroSeleccionadoId);
             if (encontrado) {
@@ -23,24 +23,26 @@ const Numeros = ({ numeroSeleccionadoId, onLimpiarSeleccionado }) => {
             }
         }
 
-        // Si no hay número específico, seleccionar entre los pendientes
+        // Si no hay número específico, seleccionar entre los pendientes más antiguos
         if (filtrador.length > 0) {
             const maxIndex = Math.min(15, filtrador.length) - 1;
             const randomIndex = Math.floor(Math.random() * (maxIndex + 1));
-            setObjetoActivo(filtrador[randomIndex]);
-            setNumero(filtrador[randomIndex]?.numero);
+            const elegido = filtrador[randomIndex];
+            setObjetoActivo(elegido);
+            setNumero(elegido?.numero);
         } else if (numeros.length > 0) {
             setObjetoActivo(null);
         }
-    }, [numeros, numeroSeleccionadoId]);
+    }, [numeros, filtrador, numeroSeleccionadoId, setNumero]);
 
     const handleSiguienteAleatorio = () => {
         if (onLimpiarSeleccionado) onLimpiarSeleccionado();
         if (filtrador.length > 0) {
             const maxIndex = Math.min(15, filtrador.length) - 1;
             const randomIndex = Math.floor(Math.random() * (maxIndex + 1));
-            setObjetoActivo(filtrador[randomIndex]);
-            setNumero(filtrador[randomIndex]?.numero);
+            const elegido = filtrador[randomIndex];
+            setObjetoActivo(elegido);
+            setNumero(elegido?.numero);
         }
     };
 
@@ -50,9 +52,9 @@ const Numeros = ({ numeroSeleccionadoId, onLimpiarSeleccionado }) => {
                 <div className="d-flex justify-content-center mb-3">
                     <div className="badge bg-primary bg-opacity-10 text-primary border border-primary px-3 py-2 rounded-pill d-inline-flex align-items-center gap-2 shadow-sm">
                         <i className="bi bi-geo-alt-fill"></i>
-                        <span>Dirección seleccionada del buscador</span>
-                        <button 
-                            type="button" 
+                        <span>Dirección seleccionada</span>
+                        <button
+                            type="button"
                             className="btn btn-sm btn-link text-primary p-0 ms-2 text-decoration-none fw-bold"
                             onClick={handleSiguienteAleatorio}
                             title="Ir a números aleatorios pendientes"
@@ -63,10 +65,10 @@ const Numeros = ({ numeroSeleccionadoId, onLimpiarSeleccionado }) => {
                 </div>
             )}
 
-            <PantallaNumero 
-                numero={numero} 
-                cambiarEstadoNumero={cambiarEstadoNumero} 
-                objeto={objetoActivo || (filtrador.length > 0 ? filtrador[0] : null)} 
+            <PantallaNumero
+                numero={numero}
+                cambiarEstadoNumero={actualizarNumero}
+                objeto={objetoActivo || (filtrador.length > 0 ? filtrador[0] : null)}
             />
         </>
     );

@@ -96,17 +96,7 @@ function App() {
             </RutasProtegidas>
           } />
 
-          <Route path="/llamados" element={
-            <RutasProtegidas isAuthenticated={isAuthenticated}>
-              <PredicacionTelefonica defaultTab="llamar" />
-            </RutasProtegidas>
-          } />
-
-          <Route path="/territorios-personales" element={
-            <RutasProtegidas isAuthenticated={isAuthenticated}>
-              <PredicacionTelefonica defaultTab="territorios" />
-            </RutasProtegidas>
-          } />
+        
 
           {/* Cualquier ruta desconocida redirige al inicio */}
           <Route path="*" element={<Navigate to="/" replace />} />
