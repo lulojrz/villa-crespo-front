@@ -3,7 +3,7 @@ import { useLocation, Link } from 'react-router-dom';
 import { NumerosContext } from '../context/NumerosContext';
 import { useAuth } from '../context/AuthContext';
 import Numeros from "../Components/Numeros";
-import TerritoriosPersonales from './TerritoriosPersonales';
+import TerritoriosPersonales from '../Components/TerritoriosPersonales';
 import Loading from '../Components/Loading';
 
 const PredicacionTelefonica = ({ defaultTab = 'llamar' }) => {
