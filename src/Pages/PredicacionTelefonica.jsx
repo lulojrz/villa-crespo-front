@@ -2,7 +2,7 @@ import React, { useState, useEffect, useContext, useRef, useCallback } from 'rea
 import { useLocation, Link } from 'react-router-dom';
 import { NumerosContext } from '../context/NumerosContext';
 import { useAuth } from '../context/AuthContext';
-import Numeros from './Numeros';
+import Numeros from "../Components/Numeros";
 import TerritoriosPersonales from './TerritoriosPersonales';
 import Loading from './Loading';
 
