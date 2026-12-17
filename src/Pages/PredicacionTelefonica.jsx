@@ -4,7 +4,7 @@ import { NumerosContext } from '../context/NumerosContext';
 import { useAuth } from '../context/AuthContext';
 import Numeros from "../Components/Numeros";
 import TerritoriosPersonales from './TerritoriosPersonales';
-import Loading from './Loading';
+import Loading from '../Components/Loading';
 
 const PredicacionTelefonica = ({ defaultTab = 'llamar' }) => {
     const location = useLocation();
