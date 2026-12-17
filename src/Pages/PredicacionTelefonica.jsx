@@ -3,6 +3,7 @@ import { useLocation, Link } from 'react-router-dom';
 import { NumerosContext } from '../context/NumerosContext';
 import { useAuth } from '../context/AuthContext';
 import Numeros from "../Components/Numeros";
+import Header from '../Components/Header';
 import Loading from '../Components/Loading';
 
 const PredicacionTelefonica = ({ defaultTab = 'llamar' }) => {
@@ -93,7 +94,7 @@ const PredicacionTelefonica = ({ defaultTab = 'llamar' }) => {
             {/* Header */}
 
             <Header>
-                
+
             </Header>
 
             <div className="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center mb-4 gap-3">
