@@ -40,7 +40,6 @@ const AdminUsuarios = () => {
     const [busqueda, setBusqueda] = useState('');
     const [filtroRol, setFiltroRol] = useState('todos');
     const [filtroGrupo, setFiltroGrupo] = useState('todos');
-    const [filtroReservas, setFiltroReservas] = useState('todos');
     const [filtroInventario, setFiltroInventario] = useState('todos');
 
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -296,9 +295,7 @@ const AdminUsuarios = () => {
     const limpiarFiltros = () => {
         setBusqueda('');
         setFiltroRol('todos');
-        setFiltroGrupo('todos');
-        setFiltroReservas('todos');
-        setFiltroInventario('todos');
+        setFiltroGrupo('todos');        setFiltroInventario('todos');
         setPaginaActual(0);
     };
 
@@ -306,7 +303,6 @@ const AdminUsuarios = () => {
         busqueda.trim() !== '' ||
         filtroRol !== 'todos' ||
         filtroGrupo !== 'todos' ||
-        filtroReservas !== 'todos' ||
         filtroInventario !== 'todos';
 
     const renderBadgeRol = (rol) => {
@@ -356,10 +352,7 @@ const AdminUsuarios = () => {
             const num = String(raw || '').replace(/\D/g, '');
             if (num !== filtroGrupo) return false;
         }
-        if (filtroReservas === 'todos') return true;
-        const tieneReservas = numeros.some(n => n.reservado === true && n.reservadoA?.usuario === u.usuario);
-        if (filtroReservas === 'conReservas') return tieneReservas;
-        if (filtroReservas === 'sinReservas') return !tieneReservas;
+        
         return true;
     });
 
@@ -467,18 +460,7 @@ const AdminUsuarios = () => {
                                     </select>
                                 </div>
 
-                                <div className="col-6 col-sm-4 col-md-2">
-                                    <label className="form-label fw-semibold text-muted small mb-1">Reservas:</label>
-                                    <select 
-                                        className="form-select form-select-sm" 
-                                        value={filtroReservas}
-                                        onChange={(e) => setFiltroReservas(e.target.value)}
-                                    >
-                                        <option value="todos">Todos</option>
-                                        <option value="conReservas">Con reservas</option>
-                                        <option value="sinReservas">Sin reservas</option>
-                                    </select>
-                                </div>
+                                
 
                                 <div className="col-6 col-sm-6 col-md-2">
                                     <label className="form-label fw-semibold text-muted small mb-1">Inventario:</label>

@@ -358,7 +358,7 @@ const PredicacionPublica = () => {
         if (!telefono) return null;
         const numLimpio = telefono.replace(/\D/g, '');
         if (!numLimpio) return null;
-        const texto = encodeURIComponent(`Hola ${nombre}, te escribo por el turno de predicación pública de Villa Crespo.`);
+        const texto = encodeURIComponent(`Hola ${nombre}`);
         return `https://wa.me/${numLimpio}?text=${texto}`;
     };
 
