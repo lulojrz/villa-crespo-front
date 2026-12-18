@@ -18,8 +18,7 @@ const ListaNumeros = () => {
         setFiltroEdificio,
         filtroReservado,
         setFiltroReservado,
-        actualizarReserva,
-        sacarReservados,
+       
         reiniciarContesta,
         filtroFechaDesde,
         setFiltroFechaDesde,
@@ -28,7 +27,6 @@ const ListaNumeros = () => {
         loading // <-- Extraemos 'loading' que viene del contexto de números
     } = useContext(NumerosContext);
     
-    const [mostrarModal, setMostrarModal] = useState(false);
     const [usuariosLista, setUsuariosLista] = useState([]);
     const [usuarioElegido, setUsuarioElegido] = useState("");
 
@@ -55,16 +53,7 @@ const ListaNumeros = () => {
         fetchUsuarios();
     }, []);
 
-    const handleConfirmarReserva = () => {
-        if (!usuarioElegido) {
-            alert("Por favor seleccione un usuario.");
-            return;
-        }
-        const usuarioObj = usuariosLista.find(u => u.usuario === usuarioElegido) || { usuario: usuarioElegido };
-        actualizarReserva(productosFiltrados, usuarioObj);
-        setMostrarModal(false);
-        setUsuarioElegido("");
-    };
+
 
     const numeroSeleccionado = numeros.find((num) => num.id === seleccionado);
 
@@ -142,18 +131,7 @@ const ListaNumeros = () => {
                                 ))}
                             </select>
                         </div>
-                        <div className="col-md-3">
-                            <label className="form-label text-muted small fw-semibold mb-1">Estado</label>
-                            <select
-                                className="form-select form-select-sm"
-                                value={filtroReservado}
-                                onChange={(e) => setFiltroReservado(e.target.value)}
-                            >
-                                <option value="">Todos</option>
-                                <option value="si">Reservados</option>
-                                <option value="no">Disponibles</option>
-                            </select>
-                        </div>
+                        
                         <div className="col-md-3">
                             <label className="form-label text-muted small fw-semibold mb-1">Fecha Desde</label>
                             <input
@@ -180,24 +158,8 @@ const ListaNumeros = () => {
                                 }}>
                                     Limpiar Filtros
                                 </button>
-                                <button 
-                                    type="button" 
-                                    className="btn btn-success btn-sm px-3 shadow-sm" 
-                                    onClick={() => setMostrarModal(true)}
-                                    disabled={!puedeModificarBloque}
-                                    title={!puedeModificarBloque ? "Debes aplicar al menos un filtro para reservar" : ""}
-                                >
-                                    Reservar Filtrados
-                                </button>
-                                <button 
-                                    type="button" 
-                                    className="btn btn-danger btn-sm px-3 shadow-sm" 
-                                    onClick={() => sacarReservados(productosFiltrados)}
-                                    disabled={!puedeModificarBloque}
-                                    title={!puedeModificarBloque ? "Debes aplicar al menos un filtro para liberar" : ""}
-                                >
-                                    Liberar Filtrados
-                                </button>
+                               
+                                
                                 <button 
                                     type="button" 
                                     className="btn btn-warning btn-sm px-3 shadow-sm text-body" 
@@ -371,32 +333,7 @@ const ListaNumeros = () => {
                 )}
             </div>
             
-            {/* Modal para agregar */}
-            {mostrarModal && (
-                <div className="modal d-block" tabIndex="-1" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
-                    <div className="modal-dialog modal-dialog-centered">
-                        <div className="modal-content">
-                            <div className="modal-header">
-                                <h5 className="modal-title">Reservar Números</h5>
-                                <button type="button" className="btn-close" onClick={() => setMostrarModal(false)}></button>
-                            </div>
-                            <div className="modal-body">
-                                <p>Seleccione el usuario para reservar los números filtrados ({productosFiltrados ? productosFiltrados.length : 0}):</p>
-                                <select className="form-select" value={usuarioElegido} onChange={(e) => setUsuarioElegido(e.target.value)}>
-                                    <option value="">-- Seleccionar Usuario --</option>
-                                    {usuariosLista.map((u) => (
-                                        <option key={u.id || u.usuario} value={u.usuario}>{u.usuario}</option>
-                                    ))}
-                                </select>
-                            </div>
-                            <div className="modal-footer">
-                                <button type="button" className="btn btn-secondary" onClick={() => setMostrarModal(false)}>Cancelar</button>
-                                <button type="button" className="btn btn-primary" onClick={handleConfirmarReserva}>Confirmar</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            )}
+           
         </>
     );
 }
