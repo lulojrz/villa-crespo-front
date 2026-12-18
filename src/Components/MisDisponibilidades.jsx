@@ -17,32 +17,29 @@ const DIAS_SEMANA = [
     { key: 'DOMINGO', label: 'Domingo' }
 ];
 
-const HORARIOS_SUGERIDOS = ['09:00', '09:30', '10:00', '15:00', '16:00', '17:00', '18:00', '19:00'];
+const ORDEN_DIAS = DIAS_SEMANA.reduce((acc, d, i) => ({ ...acc, [d.key]: i }), {});
+const LABEL_DIAS = DIAS_SEMANA.reduce((acc, d) => ({ ...acc, [d.key]: d.label }), {});
 
-const normalizarHora = (hora) => {
-    if (!hora) return '';
-    return String(hora).slice(0, 5); // "09:30:00" -> "09:30"
-};
+const normalizarHora = (hora) => (hora ? String(hora).slice(0, 5) : '');
 
 const MisDisponibilidades = () => {
     const { authFetch } = useContext(NumerosContext);
 
-    const [seleccionadas, setSeleccionadas] = useState([]); // [{ diaSemana: 'LUNES', hora: '09:30' }]
+    const [disponibilidades, setDisponibilidades] = useState([]);
     const [loading, setLoading] = useState(true);
     const [guardando, setGuardando] = useState(false);
     const [cambiosPendientes, setCambiosPendientes] = useState(false);
     const [error, setError] = useState(null);
 
-    // Estado para agregar un horario personalizado en cualquier día
-    const [diaNuevo, setDiaNuevo] = useState('LUNES');
-    const [horaNueva, setHoraNueva] = useState('10:00');
+    const [dia, setDia] = useState('LUNES');
+    const [hora, setHora] = useState('09:30');
 
     const cargarDisponibilidades = useCallback(async () => {
         setLoading(true);
         setError(null);
         try {
             const res = await authFetch(`${API}/api/salidas/mis-disponibilidades`);
-            if (!res.ok) throw new Error('No se pudieron obtener tus disponibilidades.');
+            if (!res.ok) throw new Error('Error al obtener disponibilidades');
             const data = await res.json();
             const normalizadas = Array.isArray(data)
                 ? data.map(d => ({
@@ -50,7 +47,7 @@ const MisDisponibilidades = () => {
                     hora: normalizarHora(d.hora)
                 }))
                 : [];
-            setSeleccionadas(normalizadas);
+            setDisponibilidades(normalizadas);
             setCambiosPendientes(false);
         } catch (err) {
             console.error('Error al cargar disponibilidades:', err);
@@ -64,40 +61,33 @@ const MisDisponibilidades = () => {
         cargarDisponibilidades();
     }, [cargarDisponibilidades]);
 
-    const estaSeleccionado = (diaKey, hora) => {
-        return seleccionadas.some(
-            item => item.diaSemana === diaKey && item.hora === hora
-        );
-    };
+    const agregarHorario = (e) => {
+        e.preventDefault();
+        const horaLimpia = normalizarHora(hora);
+        if (!horaLimpia) return;
 
-    const toggleHorario = (diaKey, hora) => {
-        setSeleccionadas(prev => {
-            const existe = prev.some(i => i.diaSemana === diaKey && i.hora === hora);
-            if (existe) {
-                return prev.filter(i => !(i.diaSemana === diaKey && i.hora === hora));
-            }
-            return [...prev, { diaSemana: diaKey, hora }];
-        });
+        const yaExiste = disponibilidades.some(
+            item => item.diaSemana === dia && item.hora === horaLimpia
+        );
+        if (yaExiste) return;
+
+        setDisponibilidades(prev => [...prev, { diaSemana: dia, hora: horaLimpia }]);
         setCambiosPendientes(true);
     };
 
-    const agregarHorarioPersonalizado = (e) => {
-        e.preventDefault();
-        const horaLimpia = normalizarHora(horaNueva);
-        if (!horaLimpia) return;
-
-        if (!estaSeleccionado(diaNuevo, horaLimpia)) {
-            setSeleccionadas(prev => [...prev, { diaSemana: diaNuevo, hora: horaLimpia }]);
-            setCambiosPendientes(true);
-        }
+    const eliminarHorario = (diaKey, horaItem) => {
+        setDisponibilidades(prev =>
+            prev.filter(item => !(item.diaSemana === diaKey && item.hora === horaItem))
+        );
+        setCambiosPendientes(true);
     };
 
     const guardarCambios = async () => {
         setGuardando(true);
         try {
-            const payload = seleccionadas.map(item => ({
+            const payload = disponibilidades.map(item => ({
                 diaSemana: item.diaSemana,
-                hora: `${item.hora}:00` // LocalTime compatible (HH:mm:ss)
+                hora: `${item.hora}:00`
             }));
 
             const res = await authFetch(`${API}/api/salidas/mis-disponibilidades`, {
@@ -129,18 +119,16 @@ const MisDisponibilidades = () => {
         }
     };
 
-    const horariosDeDia = (diaKey) => {
-        const personalizados = seleccionadas
-            .filter(i => i.diaSemana === diaKey)
-            .map(i => i.hora);
-        return Array.from(new Set([...HORARIOS_SUGERIDOS, ...personalizados])).sort();
-    };
+    const listaOrdenada = [...disponibilidades].sort((a, b) => {
+        const diffDia = (ORDEN_DIAS[a.diaSemana] ?? 99) - (ORDEN_DIAS[b.diaSemana] ?? 99);
+        return diffDia !== 0 ? diffDia : a.hora.localeCompare(b.hora);
+    });
 
     return (
         <>
             <Header />
             <main className="bg-body-tertiary min-vh-100 pb-5">
-                <div className="container py-3 py-md-4 px-3" style={{ maxWidth: '950px' }}>
+                <div className="container py-3 py-md-4 px-3" style={{ maxWidth: '720px' }}>
 
                     {/* Encabezado */}
                     <div className="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-4">
@@ -155,12 +143,12 @@ const MisDisponibilidades = () => {
                                 <i className="bi bi-arrow-left fs-5"></i>
                             </Link>
                             <div>
-                                <h2 className="fw-bold mb-0 text-body fs-4 fs-md-2 d-flex align-items-center gap-2">
+                                <h2 className="fw-bold mb-0 text-body fs-4 d-flex align-items-center gap-2">
                                     <i className="bi bi-clock-history text-primary"></i>
                                     Mis Días de Salida
                                 </h2>
                                 <p className="text-body-secondary small mb-0">
-                                    Marcá los días y horarios en los que podés conducir salidas
+                                    Agregá los días y horarios en los que estás disponible
                                 </p>
                             </div>
                         </div>
@@ -200,43 +188,42 @@ const MisDisponibilidades = () => {
                         </div>
                     ) : (
                         <>
-                            {/* Agregar horario personalizado */}
+                            {/* Formulario Día + Hora */}
                             <div className="card border-0 shadow-sm rounded-4 bg-body mb-4">
-                                <div className="card-body p-3">
-                                    <form
-                                        onSubmit={agregarHorarioPersonalizado}
-                                        className="row g-2 align-items-end"
-                                    >
-                                        <div className="col-6 col-sm-5">
+                                <div className="card-body p-3 p-md-4">
+                                    <form onSubmit={agregarHorario} className="row g-3 align-items-end">
+                                        <div className="col-12 col-sm-5">
                                             <label className="form-label small fw-semibold text-body-secondary mb-1">
                                                 Día
                                             </label>
                                             <select
-                                                className="form-select form-select-sm rounded-3"
-                                                value={diaNuevo}
-                                                onChange={(e) => setDiaNuevo(e.target.value)}
+                                                className="form-select rounded-3"
+                                                value={dia}
+                                                onChange={(e) => setDia(e.target.value)}
                                             >
                                                 {DIAS_SEMANA.map(d => (
                                                     <option key={d.key} value={d.key}>{d.label}</option>
                                                 ))}
                                             </select>
                                         </div>
-                                        <div className="col-6 col-sm-4">
+
+                                        <div className="col-12 col-sm-4">
                                             <label className="form-label small fw-semibold text-body-secondary mb-1">
-                                                Otro horario
+                                                Hora
                                             </label>
                                             <input
                                                 type="time"
-                                                className="form-control form-control-sm rounded-3"
-                                                value={horaNueva}
-                                                onChange={(e) => setHoraNueva(e.target.value)}
+                                                className="form-control rounded-3"
+                                                value={hora}
+                                                onChange={(e) => setHora(e.target.value)}
                                                 required
                                             />
                                         </div>
+
                                         <div className="col-12 col-sm-3">
                                             <button
                                                 type="submit"
-                                                className="btn btn-outline-primary btn-sm w-100 rounded-3 fw-semibold"
+                                                className="btn btn-outline-primary w-100 rounded-3 fw-semibold"
                                             >
                                                 <i className="bi bi-plus-lg me-1"></i>
                                                 Agregar
@@ -246,50 +233,51 @@ const MisDisponibilidades = () => {
                                 </div>
                             </div>
 
-                            {/* Lista de días y horarios */}
-                            <div className="row g-3">
-                                {DIAS_SEMANA.map(dia => {
-                                    const horas = horariosDeDia(dia.key);
-                                    const cantidadActiva = seleccionadas.filter(i => i.diaSemana === dia.key).length;
+                            {/* Lista de horarios agregados */}
+                            <div className="card border-0 shadow-sm rounded-4 bg-body">
+                                <div className="card-body p-3 p-md-4">
+                                    <div className="d-flex justify-content-between align-items-center mb-3">
+                                        <h6 className="fw-bold mb-0 text-body">Horarios cargados</h6>
+                                        <span className="badge bg-body-tertiary text-body-secondary border rounded-pill">
+                                            {listaOrdenada.length}
+                                        </span>
+                                    </div>
 
-                                    return (
-                                        <div key={dia.key} className="col-12 col-md-6">
-                                            <div className="card border-0 shadow-sm rounded-4 bg-body h-100">
-                                                <div className="card-body p-3">
-                                                    <div className="d-flex justify-content-between align-items-center mb-2">
-                                                        <h6 className="fw-bold mb-0 text-body">{dia.label}</h6>
-                                                        {cantidadActiva > 0 && (
-                                                            <span className="badge bg-primary-subtle text-primary rounded-pill">
-                                                                {cantidadActiva} {cantidadActiva === 1 ? 'horario' : 'horarios'}
-                                                            </span>
-                                                        )}
-                                                    </div>
-
-                                                    <div className="d-flex flex-wrap gap-2">
-                                                        {horas.map(hora => {
-                                                            const activo = estaSeleccionado(dia.key, hora);
-                                                            return (
-                                                                <button
-                                                                    key={hora}
-                                                                    type="button"
-                                                                    onClick={() => toggleHorario(dia.key, hora)}
-                                                                    className={`btn btn-sm rounded-pill px-3 fw-semibold ${
-                                                                        activo
-                                                                            ? 'btn-primary shadow-sm'
-                                                                            : 'btn-outline-secondary'
-                                                                    }`}
-                                                                >
-                                                                    {activo && <i className="bi bi-check2 me-1"></i>}
-                                                                    {hora}
-                                                                </button>
-                                                            );
-                                                        })}
-                                                    </div>
-                                                </div>
-                                            </div>
+                                    {listaOrdenada.length === 0 ? (
+                                        <div className="text-center py-4 text-body-secondary small">
+                                            <i className="bi bi-calendar-x fs-3 d-block mb-2 text-body-tertiary"></i>
+                                            Todavía no agregaste ningún día ni horario.
                                         </div>
-                                    );
-                                })}
+                                    ) : (
+                                        <div className="list-group list-group-flush">
+                                            {listaOrdenada.map(item => (
+                                                <div
+                                                    key={`${item.diaSemana}-${item.hora}`}
+                                                    className="list-group-item bg-transparent px-0 py-2 d-flex justify-content-between align-items-center"
+                                                >
+                                                    <div className="d-flex align-items-center gap-2">
+                                                        <span className="fw-semibold text-body">
+                                                            {LABEL_DIAS[item.diaSemana] || item.diaSemana}
+                                                        </span>
+                                                        <span className="badge bg-primary-subtle text-primary rounded-pill">
+                                                            {item.hora} hs
+                                                        </span>
+                                                    </div>
+                                                    <button
+                                                        type="button"
+                                                        className="btn btn-sm btn-outline-danger rounded-circle d-flex align-items-center justify-content-center"
+                                                        style={{ width: '32px', height: '32px' }}
+                                                        onClick={() => eliminarHorario(item.diaSemana, item.hora)}
+                                                        title="Quitar horario"
+                                                        aria-label="Quitar horario"
+                                                    >
+                                                        <i className="bi bi-trash3"></i>
+                                                    </button>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
                             </div>
                         </>
                     )}
