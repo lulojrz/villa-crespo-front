@@ -59,7 +59,6 @@ const BuscadorGlobal = () => {
         };
 
         const resEdificios = [];
-        const resCalles = [];
         const resTerritorios = [];
         const resTelefonos = [];
 
@@ -83,35 +82,8 @@ const BuscadorGlobal = () => {
             }
 
             (t.manzanas || []).forEach(m => {
-                // Calles de la manzana
-                const callesManzana = [
-                    { nombre: m.calleNorte, lado: 'Norte' },
-                    { nombre: m.calleSur, lado: 'Sur' },
-                    { nombre: m.calleEste, lado: 'Este' },
-                    { nombre: m.calleOeste, lado: 'Oeste' }
-                ];
+              
 
-                const callesVistas = new Set();
-                callesManzana.forEach(({ nombre, lado }) => {
-                    if (nombre && !callesVistas.has(nombre.trim().toLowerCase())) {
-                        callesVistas.add(nombre.trim().toLowerCase());
-                        if (matchAllTerms(`${nombre} manzana ${m.nombre} territorio ${t.numero}`)) {
-                            resCalles.push({
-                                tipo: 'calle',
-                                id: `calle-${m.id}-${lado}`,
-                                titulo: `Calle ${nombre}`,
-                                subtitulo: `Lado ${lado} de ${m.nombre} • Territorio #${t.numero}`,
-                                detalles: `${m.edificios?.length || 0} edificios en esta manzana`,
-                                territorio: t,
-                                manzana: m,
-                                accion: () => {
-                                    cerrarBuscador();
-                                    navigate('/edificios', { state: { territorioId: t.id, manzanaId: m.id, t: Date.now() } });
-                                }
-                            });
-                        }
-                    }
-                });
 
                 // Edificios
                 (m.edificios || []).forEach(e => {
@@ -175,9 +147,8 @@ const BuscadorGlobal = () => {
         }
 
         return {
-            todos: [...resEdificios, ...resCalles, ...resTerritorios, ...resTelefonos.slice(0, 10)],
+            todos: [...resEdificios,  ...resTerritorios, ...resTelefonos.slice(0, 10)],
             edificios: resEdificios,
-            calles: resCalles,
             territorios: resTerritorios,
             telefonos: resTelefonos
         };
@@ -280,12 +251,7 @@ const BuscadorGlobal = () => {
                             >
                                 <i className="bi bi-building me-1"></i> Edificios ({resultados.edificios?.length || 0})
                             </button>
-                            <button 
-                                className={`btn btn-sm rounded-pill px-3 py-1 fw-semibold ${filtroTipo === 'calles' ? 'btn-primary' : 'btn-outline-secondary border-0 bg-body'}`}
-                                onClick={() => setFiltroTipo('calles')}
-                            >
-                                <i className="bi bi-geo-alt me-1"></i> Calles ({resultados.calles?.length || 0})
-                            </button>
+                           
                             <button 
                                 className={`btn btn-sm rounded-pill px-3 py-1 fw-semibold ${filtroTipo === 'territorios' ? 'btn-primary' : 'btn-outline-secondary border-0 bg-body'}`}
                                 onClick={() => setFiltroTipo('territorios')}
@@ -357,7 +323,7 @@ const BuscadorGlobal = () => {
                                 <i className="bi bi-search fs-1 d-block mb-3 opacity-50"></i>
                                 <h6 className="fw-bold text-body">No se encontraron resultados</h6>
                                 <p className="small mb-0">
-                                    No hay edificios, calles ni territorios que coincidan con <strong>"{query}"</strong>.
+                                    No hay edificios ni territorios que coincidan con <strong>"{query}"</strong>.
                                 </p>
                             </div>
                         )}
