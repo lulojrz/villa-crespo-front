@@ -1,4 +1,4 @@
-import React, { useContext } from 'react'
+import React, { useContext, useEffect, useState } from 'react'
 import Header from '../Components/Header'
 import { NumerosContext } from '../context/NumerosContext'
 import { useAuth } from '../context/AuthContext'
@@ -11,16 +11,78 @@ import {
 } from '../utils/permisos'
 import { Link } from 'react-router-dom'
 
+const API = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+
 const Home = () => {
-  const { isAuthenticated, abrirBuscador } = useContext(NumerosContext)
+  const { isAuthenticated, abrirBuscador, authFetch } = useContext(NumerosContext)
   const { currentUser } = useAuth()
 
   const usuarioNombre = currentUser?.nombre || currentUser?.usuario || 'Usuario';
+  const usuarioActual = currentUser?.usuario || (() => {
+    try {
+      return JSON.parse(localStorage.getItem('userData'))?.usuario || '';
+    } catch {
+      return '';
+    }
+  })();
   const privilegio = currentUser?.privilegio || 'PUBLICADOR';
   const asignacion = currentUser?.asignacion || '';
 
   const isSMAorANC = esAnciano(privilegio) || esSiervoMinisterial(privilegio);
   const tieneAccesoAdmin = puedeAdministrar(privilegio, asignacion);
+
+  const [proximoTurno, setProximoTurno] = useState(null);
+
+  useEffect(() => {
+    if (!isAuthenticated || !usuarioActual) {
+      setProximoTurno(null);
+      return;
+    }
+
+    let activo = true;
+    const cargarProximoTurno = async () => {
+      try {
+        const res = await authFetch(
+          `${API}/api/turnos/proximo?usuario=${encodeURIComponent(usuarioActual)}`
+        );
+        if (!activo) return;
+        if (res.status === 204) {
+          setProximoTurno(null);
+          return;
+        }
+        const data = await res.json();
+        setProximoTurno(data || null);
+      } catch (err) {
+        if (activo) setProximoTurno(null);
+      }
+    };
+
+    cargarProximoTurno();
+    return () => {
+      activo = false;
+    };
+  }, [isAuthenticated, usuarioActual, authFetch]);
+
+  const formatearFechaTurno = (fechaStr) => {
+    if (!fechaStr) return '';
+    const d = new Date(`${String(fechaStr).slice(0, 10)}T12:00:00`);
+    return d.toLocaleDateString('es-AR', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long'
+    });
+  };
+
+  const companerosTurno = proximoTurno
+    ? [
+        proximoTurno.publicador1,
+        proximoTurno.publicador2,
+        proximoTurno.publicador3,
+        proximoTurno.publicador4
+      ]
+        .filter(Boolean)
+        .filter(p => p.usuario?.toLowerCase() !== usuarioActual.toLowerCase())
+    : [];
 
   return (
     <>
@@ -68,6 +130,45 @@ const Home = () => {
                 )}
               </div>
             </div>
+
+            {/* Tarjeta: Tu próximo turno */}
+            {proximoTurno && (
+              <div className="card border-0 shadow-sm rounded-4 mb-4 bg-body border-start border-4 border-primary">
+                <div className="card-body p-3 p-md-4 d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-primary fw-bold text-uppercase mb-1" style={{ fontSize: '0.75rem', letterSpacing: '0.8px' }}>
+                      <i className="bi bi-calendar-check-fill me-1"></i>
+                      Tu próximo turno
+                    </div>
+                    <h5 className="fw-bold text-body mb-1 text-capitalize">
+                      {formatearFechaTurno(proximoTurno.fecha)} · {proximoTurno.horaInicio?.slice(0, 5)} a {proximoTurno.horaFin?.slice(0, 5)}
+                    </h5>
+                    <div className="small text-body-secondary">
+                      <i className="bi bi-geo-alt-fill text-primary me-1"></i>
+                      <strong>{proximoTurno.punto?.nombre || 'Punto sin nombre'}</strong>
+                      {proximoTurno.punto?.direccion ? ` (${proximoTurno.punto.direccion})` : ''}
+                    </div>
+                    {companerosTurno.length > 0 ? (
+                      <div className="small text-body-secondary mt-1">
+                        <i className="bi bi-people-fill me-1"></i>
+                        Con: {companerosTurno.map(p => p.nombre ? `${p.nombre} ${p.apellido || ''}`.trim() : p.usuario).join(', ')}
+                      </div>
+                    ) : (
+                      <div className="small text-warning-emphasis mt-1">
+                        <i className="bi bi-exclamation-triangle-fill me-1"></i>
+                        Todavía sos el único anotado en este turno.
+                      </div>
+                    )}
+                  </div>
+                  <Link
+                    to="/predicacion"
+                    className="btn btn-outline-primary rounded-pill btn-sm px-3 fw-semibold flex-shrink-0 align-self-start align-self-sm-center"
+                  >
+                    Ver turnos
+                  </Link>
+                </div>
+              </div>
+            )}
 
             {/* Buscador Rápido en Inicio */}
             <div
@@ -194,7 +295,7 @@ const Home = () => {
                 >
                   <div className="d-flex align-items-center fw-bold fs-5">
                     <i className="bi bi-telephone-fill me-3 fs-4"></i>
-                     Predicacion telefónica
+                    Predicación telefónica
                   </div>
                   <i className="bi bi-chevron-right fs-5 fw-bold"></i>
                 </Link>
