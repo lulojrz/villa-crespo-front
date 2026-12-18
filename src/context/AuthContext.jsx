@@ -107,100 +107,192 @@ export const AuthProvider = ({ children }) => {
     }, [navigate, setIsAuth, logout, sincronizarUsuario]);
 
     const handleSubmit = async (e) => {
-        e.preventDefault();
+    e.preventDefault();
 
-        const cleanUser = user.trim().toLowerCase();
-        const cleanPassword = password.trim();
+    const cleanUser = user.trim().toLowerCase();
+    const cleanPassword = password.trim();
 
-        let validationErrors = {};
-        if (!cleanUser) validationErrors.user = 'Usuario es requerido';
-        if (!cleanPassword) validationErrors.password = 'Contraseña es requerida';
+    const validationErrors = {};
+    if (!cleanUser) validationErrors.user = 'Usuario es requerido';
+    if (!cleanPassword) validationErrors.password = 'Contraseña es requerida';
 
-        if (Object.keys(validationErrors).length > 0) {
-            setErrors(validationErrors);
-            return;
-        }
+    if (Object.keys(validationErrors).length > 0) {
+        setErrors(validationErrors);
+        return;
+    }
 
-        setIsLoading(true);
-        setErrors({});
+    const apiBase = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+    if (!apiBase) {
+        Swal.fire({
+            icon: 'error',
+            title: 'Error de configuración',
+            text: 'No está configurada la URL del servidor.',
+            confirmButtonColor: 'var(--bs-primary)'
+        });
+        return;
+    }
 
+    setIsLoading(true);
+    setErrors({});
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
+
+    // Extrae un mensaje legible ya sea texto plano o JSON de Spring Boot
+    const obtenerMensajeError = async (response) => {
         try {
-            const res = await fetch(`${import.meta.env.VITE_API_URL}/auth/login`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({ usuario: cleanUser, contrasena: cleanPassword })
-            });
+            const contentType = response.headers.get('content-type') || '';
+            if (contentType.includes('application/json')) {
+                const json = await response.json();
+                return json?.message || json?.error || json?.mensaje || '';
+            }
+            const text = await response.text();
+            return text && text.length < 200 ? text : '';
+        } catch {
+            return '';
+        }
+    };
 
-            if (!res.ok) {
-                if (res.status === 502 || res.status === 503) {
-                    Swal.fire(
-                        'Servidor iniciando',
-                        'El servidor está despertando. Por favor, reintentá en 10 segundos.',
-                        'info'
-                    );
-                    return;
-                }
+    try {
+        const res = await fetch(`${apiBase}/auth/login`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ usuario: cleanUser, contrasena: cleanPassword }),
+            signal: controller.signal
+        });
 
-                if (res.status === 401 || res.status === 403) {
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Acceso denegado',
-                        text: 'Usuario o contraseña incorrectos.',
-                        confirmButtonColor: 'var(--bs-primary)'
-                    });
-                    return;
-                }
+        clearTimeout(timeoutId);
 
-                const errorMessage = await res.text();
+        if (!res.ok) {
+            const serverMsg = await obtenerMensajeError(res);
+
+            if (res.status === 502 || res.status === 503 || res.status === 504) {
                 Swal.fire({
-                    icon: 'error',
-                    title: 'Error',
-                    text: errorMessage || 'Credenciales incorrectas o error en la autenticación',
+                    icon: 'info',
+                    title: 'Servidor iniciando',
+                    text: 'El servidor está despertando. Por favor, reintentá en 10 segundos.',
                     confirmButtonColor: 'var(--bs-primary)'
                 });
                 return;
             }
 
-            const responseData = await res.json();
-            const tokenRecibido = responseData?.token || responseData?.accessToken || responseData?.jwt;
-
-            if (tokenRecibido) {
-                const cleanToken = String(tokenRecibido).replace(/^Bearer\s+/i, '').trim();
-                const userData = construirUserData({
-                    ...responseData,
-                    usuario: responseData.usuario || cleanUser
+            if (res.status === 401 || res.status === 403) {
+                setErrors({ password: 'Usuario o contraseña incorrectos' });
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Acceso denegado',
+                    text: serverMsg || 'Usuario o contraseña incorrectos.',
+                    confirmButtonColor: 'var(--bs-primary)'
                 });
-
-                setErrors({});
-                setIsAuth(true);
-                setCurrentUser(userData);
-
-                localStorage.setItem('token', cleanToken);
-                localStorage.setItem('userData', JSON.stringify(userData));
-
-                setIsDoorOpening(true);
-                setTimeout(() => {
-                    setIsDoorOpening(false);
-                    navigate('/');
-                }, 2500);
-            } else {
-                console.error('El backend respondió 200 OK pero no vino el campo token:', responseData);
-                Swal.fire('Error', 'La respuesta del servidor no incluyó el token de sesión.', 'error');
+                return;
             }
 
-        } catch (err) {
-            console.error("Error crítico en el login:", err);
-            Swal.fire(
-                'Servidor iniciando',
-                'El servidor está despertando. Por favor, reintentá en 10 segundos.',
-                'info'
-            );
-        } finally {
-            setIsLoading(false);
+            if (res.status === 429) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Demasiados intentos',
+                    text: 'Realizaste demasiados intentos. Esperá un momento antes de volver a probar.',
+                    confirmButtonColor: 'var(--bs-primary)'
+                });
+                return;
+            }
+
+            if (res.status >= 500) {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error del servidor',
+                    text: 'Ocurrió un problema interno en el servidor. Intentá nuevamente más tarde.',
+                    confirmButtonColor: 'var(--bs-primary)'
+                });
+                return;
+            }
+
+            Swal.fire({
+                icon: 'error',
+                title: 'No se pudo iniciar sesión',
+                text: serverMsg || 'Verificá tus datos e intentá nuevamente.',
+                confirmButtonColor: 'var(--bs-primary)'
+            });
+            return;
         }
-    };
+
+        let responseData;
+        try {
+            responseData = await res.json();
+        } catch {
+            Swal.fire({
+                icon: 'error',
+                title: 'Respuesta inválida',
+                text: 'El servidor respondió de forma inesperada. Intentá nuevamente.',
+                confirmButtonColor: 'var(--bs-primary)'
+            });
+            return;
+        }
+
+        const tokenRecibido = responseData?.token || responseData?.accessToken || responseData?.jwt;
+
+        if (!tokenRecibido) {
+            console.error('El backend respondió 200 OK pero no vino el campo token:', responseData);
+            Swal.fire({
+                icon: 'error',
+                title: 'Error de sesión',
+                text: 'La respuesta del servidor no incluyó el token de sesión.',
+                confirmButtonColor: 'var(--bs-primary)'
+            });
+            return;
+        }
+
+        const cleanToken = String(tokenRecibido).replace(/^Bearer\s+/i, '').trim();
+        const userData = construirUserData({
+            ...responseData,
+            usuario: responseData.usuario || cleanUser
+        });
+
+        setErrors({});
+        setIsAuth(true);
+        setCurrentUser(userData);
+
+        localStorage.setItem('token', cleanToken);
+        localStorage.setItem('userData', JSON.stringify(userData));
+
+        setIsDoorOpening(true);
+        setTimeout(() => {
+            setIsDoorOpening(false);
+            navigate('/');
+        }, 2500);
+
+    } catch (err) {
+        clearTimeout(timeoutId);
+        console.error('Error crítico en el login:', err);
+
+        if (err.name === 'AbortError') {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Tiempo de espera agotado',
+                text: 'El servidor tardó demasiado en responder. Verificá tu conexión o reintentá en unos segundos.',
+                confirmButtonColor: 'var(--bs-primary)'
+            });
+        } else if (!navigator.onLine) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Sin conexión',
+                text: 'Parece que no tenés conexión a internet. Verificá tu red y volvé a intentar.',
+                confirmButtonColor: 'var(--bs-primary)'
+            });
+        } else {
+            Swal.fire({
+                icon: 'error',
+                title: 'No se pudo conectar',
+                text: 'No se pudo establecer conexión con el servidor. Puede que esté iniciando; reintentá en unos segundos.',
+                confirmButtonColor: 'var(--bs-primary)'
+            });
+        }
+    } finally {
+        setIsLoading(false);
+    }
+};
 
     return (
         <AuthContext.Provider value={{
