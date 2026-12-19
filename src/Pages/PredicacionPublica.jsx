@@ -93,7 +93,7 @@ const PredicacionPublica = () => {
         try {
             const semanas = obtenerSemanasDelMes(mesSeleccionado);
             const resultados = await Promise.all(semanas.map(async (lunes) => {
-                const res = await authFetch(`${API}/api/turnos/semana?fecha=${lunes}`);
+                const res = await authFetch(`${API}/api/turnos/rango`);
                 const data = await res.json();
                 if (!Array.isArray(data)) {
                     throw new Error(`La respuesta de turnos para la semana ${lunes} no es válida.`);
