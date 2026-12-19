@@ -168,7 +168,7 @@ export const NumerosProvider = ({ children }) => {
             setTerritorios([]);
             setLoading(false);
         }
-    }, [isAuthenticated, cargarProductos]);
+    }, [isAuthenticated]);
 
     const actualizarNumero = async (objetoActualizado) => {
         setNumeros(prev => prev.map(n => n.id === objetoActualizado.id ? objetoActualizado : n));
