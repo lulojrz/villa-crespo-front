@@ -247,7 +247,7 @@ const PredicacionPublica = () => {
         setCargandoHermanos(true);
         setErrorHermanos(false);
         try {
-            const res = await authFetch(`${API}/usuarios`);
+            const res = await authFetch(`${API}/usuarios/habilitados-publica`);
             const data = await res.json();
             const filtrados = (Array.isArray(data) ? data : [])
                 .filter(u => u.carrito || u.banner)
