@@ -159,16 +159,7 @@ export const NumerosProvider = ({ children }) => {
         });
     }, []);
 
-    useEffect(() => {
-        if (isAuthenticated && hasValidToken()) {
-            cargarProductos();
-        } else {
-            setNumeros([]);
-            setNumero(null);
-            setTerritorios([]);
-            setLoading(false);
-        }
-    }, [isAuthenticated]);
+  
 
     const actualizarNumero = async (objetoActualizado) => {
         setNumeros(prev => prev.map(n => n.id === objetoActualizado.id ? objetoActualizado : n));
