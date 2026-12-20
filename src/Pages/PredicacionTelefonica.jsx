@@ -14,7 +14,10 @@ const PredicacionTelefonica = ({ defaultTab = 'llamar' }) => {
         setNumero,
         obtenerNumeroAleatorio,
         cargarProductos,
-        authFetch
+        authFetch,
+        numeros,
+        setNumeros,
+        
     } = useContext(NumerosContext);
     const { currentUser } = useAuth();
 
@@ -35,6 +38,10 @@ const PredicacionTelefonica = ({ defaultTab = 'llamar' }) => {
 
     const usuarioActual = currentUser?.usuario || localStorage.getItem('usuario') || '';
     const api = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+
+    useEffect(() => {
+        cargarProductos();
+    }, []);
 
     useEffect(() => {
         if (location.state?.tab) {
@@ -91,6 +98,17 @@ const PredicacionTelefonica = ({ defaultTab = 'llamar' }) => {
             cargarMisLlamados(0);
         }
     }, [tabActiva, cargarMisLlamados]);
+
+    const obtenerUsuarioLocal = (currentUser) => {
+    if (currentUser?.usuario) return currentUser.usuario;
+    try {
+        const userData = JSON.parse(localStorage.getItem('userData'));
+        if (userData?.usuario) return userData.usuario;
+    } catch {
+        // ignorar si no es JSON válido
+    }
+    return localStorage.getItem('usuario') || '';
+};
 
     return (
         <>

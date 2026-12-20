@@ -27,6 +27,18 @@ const MisLlamados = () => {
         const partes = fechaStr.split('-');
         return partes.length === 3 ? `${partes[2]}/${partes[1]}/${partes[0]}` : fecha;
     };
+    const obtenerUsuarioLocal = (currentUser) => {
+        if (currentUser?.usuario) return currentUser.usuario;
+        try {
+            const userData = JSON.parse(localStorage.getItem('userData'));
+            if (userData?.usuario) return userData.usuario;
+        } catch {
+            // ignorar si no es JSON válido
+        }
+        return localStorage.getItem('usuario') || '';
+    };
+
+
 
     return (
         <div className="mt-4">
