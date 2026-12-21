@@ -8,7 +8,6 @@ import PorEliminar from '../Components/PorEliminar.jsx'
 import GestionPuntos from '../Components/GestionPuntos.jsx'
 import GestionPlantillas from '../Components/GestionPlantillas.jsx'
 import GenerarTurnos from '../Components/GenerarTurnos.jsx'
-import GestionReportes from '../Components/GestionReportes.jsx'
 import MisTurnosPublicos from '../Components/MisTurnosPublicos.jsx'
 import EstadisticasDashboard from '../Components/EstadisticasDashboard.jsx'
 import GestionEdificios from '../Components/GestionEdificios.jsx'
@@ -225,12 +224,7 @@ const Admin = () => {
                                 >
                                     <i className="bi bi-geo-alt-fill me-1"></i> Gestión de Puntos
                                 </button>
-                                <button 
-                                    className={`btn flex-fill fw-semibold ${subTabPublica === 'reportes' ? 'btn-warning' : 'btn-outline-warning'}`}
-                                    onClick={() => setSubTabPublica('reportes')}
-                                >
-                                    <i className="bi bi-list-task me-1"></i> To-Do Reportes
-                                </button>
+                                
                                 <button 
                                     type="button"
                                     className="btn flex-fill fw-semibold btn-outline-danger shadow-sm"
@@ -245,8 +239,6 @@ const Admin = () => {
                                 <GestionPlantillas />
                             ) : subTabPublica === 'puntos' ? (
                                 <GestionPuntos />
-                            ) : subTabPublica === 'reportes' ? (
-                                <GestionReportes />
                             ) : (
                                 <GenerarTurnos onIrAPlantillas={() => setSubTabPublica('plantillas')} />
                             )}

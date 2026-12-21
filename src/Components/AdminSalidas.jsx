@@ -3,6 +3,7 @@ import Swal from 'sweetalert2';
 
 const AdminSalidas = () => {
     const api = import.meta.env.VITE_API_URL;
+    const {authFetch} = useContext(NumerosContext)
     const [disponibilidades, setDisponibilidades] = useState([]);
     const [salidas, setSalidas] = useState([]);
     const [territorios, setTerritorios] = useState([]);
@@ -19,27 +20,27 @@ const AdminSalidas = () => {
         toast: true, position: 'top-end', showConfirmButton: false, timer: 2000, timerProgressBar: true
     });
 
-    const fetchData = async () => {
+    const fetchData = useCallback(async () => {
         setLoading(true);
         try {
             const [resDisp, resSalidas, resTerr] = await Promise.all([
-                fetch(`${api}/disponibilidades/traer`, { credentials: 'include' }),
-                fetch(`${api}/salidas/traer`, { credentials: 'include' }),
-                fetch(`${api}/territorios/traer`, { credentials: 'include' })
+                authFetch(`${api}/disponibilidades/traer`),
+                authFetch(`${api}/salidas/traer`),
+                authFetch(`${api}/territorios/traer`)
             ]);
-            if (resDisp.ok) setDisponibilidades(await resDisp.json());
-            if (resSalidas.ok) setSalidas(await resSalidas.json());
-            if (resTerr.ok) setTerritorios(await resTerr.json());
+            setDisponibilidades(await resDisp.json());
+            setSalidas(await resSalidas.json());
+            setTerritorios(await resTerr.json());
         } catch (e) {
             console.error(e);
         } finally {
             setLoading(false);
         }
-    };
+    }, [api, authFetch]);
 
     useEffect(() => {
         fetchData();
-    }, []);
+    }, [fetchData]);
 
     const crearSalida = async (e) => {
         e.preventDefault();
@@ -53,17 +54,14 @@ const AdminSalidas = () => {
             };
             if (territorioId) body.territorio = { id: territorioId };
 
-            const res = await fetch(`${api}/salidas/agregar`, {
+            await authFetch(`${api}/salidas/agregar`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                credentials: 'include',
                 body: JSON.stringify(body)
             });
-            if (res.ok) {
-                Toast.fire({ icon: 'success', title: 'Salida programada' });
-                setFecha(''); setHora(''); setPuntoEncuentro(''); setConductorId(''); setTerritorioId(''); setGrupos('Toda la congregación');
-                fetchData();
-            }
+
+            Toast.fire({ icon: 'success', title: 'Salida programada' });
+            setFecha(''); setHora(''); setPuntoEncuentro(''); setConductorId(''); setTerritorioId(''); setGrupos('Toda la congregación');
+            fetchData();
         } catch (e) {
             console.error(e);
         }
@@ -71,11 +69,11 @@ const AdminSalidas = () => {
 
     const borrarSalida = async (id) => {
         try {
-            const res = await fetch(`${api}/salidas/borrar/${id}`, { method: 'DELETE', credentials: 'include' });
-            if (res.ok) {
-                Toast.fire({ icon: 'success', title: 'Borrada' });
-                fetchData();
-            }
+            await authFetch(`${api}/salidas/borrar/${id}`, {
+                method: 'DELETE'
+            });
+            Toast.fire({ icon: 'success', title: 'Borrada' });
+            fetchData();
         } catch (e) {
             console.error(e);
         }
