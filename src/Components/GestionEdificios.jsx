@@ -21,9 +21,9 @@ const GestionEdificios = () => {
     const fetchData = useCallback(async () => {
         setLoading(true);
         try {
-            const [resTerr, resUsu] = await Promise.all([
+           const [resTerr, resUsu] = await Promise.all([
                 authFetch(`${api}/api/territorios/traer?page=0&size=100`),
-                authFetch(`${api}/usuarios`)
+                authFetch(`${api}/usuarios/conductores`)
             ]);
 
             const dataTerr = await resTerr.json();
