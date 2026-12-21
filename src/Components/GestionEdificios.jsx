@@ -1,42 +1,51 @@
-﻿import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect, useContext, useCallback, useMemo } from 'react';
 import Swal from 'sweetalert2';
 import { exportarS13 } from '../utils/exportS13';
+import { NumerosContext } from '../context/NumerosContext';
 
 const GestionEdificios = () => {
+    const { authFetch } = useContext(NumerosContext);
     const [territorios, setTerritorios] = useState([]);
     const [usuarios, setUsuarios] = useState([]);
     const [loading, setLoading] = useState(true);
-    
+
     const [territorioSeleccionado, setTerritorioSeleccionado] = useState(null);
     const [manzanaSeleccionada, setManzanaSeleccionada] = useState(null);
     const [edificioSeleccionado, setEdificioSeleccionado] = useState(null);
 
-    const api = import.meta.env.VITE_API_URL;
-    const Toast = Swal.mixin({
+    const api = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+    const Toast = useMemo(() => Swal.mixin({
         toast: true, position: 'top-end', showConfirmButton: false, timer: 3000, timerProgressBar: true
-    });
+    }), []);
 
-    const fetchData = async () => {
+    const fetchData = useCallback(async () => {
         setLoading(true);
         try {
-            const timestamp = new Date().getTime();
-            const resTerr = await fetch(`${api}/territorios/traer?t=${timestamp}`, { credentials: 'include' });
-            if (resTerr.ok) setTerritorios(await resTerr.json());
+            const [resTerr, resUsu] = await Promise.all([
+                authFetch(`${api}/api/territorios/traer?page=0&size=100`),
+                authFetch(`${api}/usuarios`)
+            ]);
 
-            const resUsu = await fetch(`${api}/usuarios?t=${timestamp}`, { credentials: 'include' });
-            if (resUsu.ok) setUsuarios(await resUsu.json());
+            const dataTerr = await resTerr.json();
+            const listaTerr = Array.isArray(dataTerr)
+                ? dataTerr
+                : Array.isArray(dataTerr?.content) ? dataTerr.content : [];
+            setTerritorios(listaTerr);
+
+            const dataUsu = await resUsu.json();
+            setUsuarios(Array.isArray(dataUsu) ? dataUsu : []);
         } catch (error) {
             console.error("Error cargando datos:", error);
+            Toast.fire({ icon: 'error', title: 'Error al cargar territorios o usuarios' });
         } finally {
             setLoading(false);
         }
-    };
+    }, [api, authFetch, Toast]);
 
     useEffect(() => {
         fetchData();
-    }, []);
+    }, [fetchData]);
 
-    // ... (Mantener las funciones de territorio y manzana intactas) ...
     const agregarTerritorio = async () => {
         const { value: formValues } = await Swal.fire({
             title: 'Nuevo Territorio (Edificios)',
@@ -53,12 +62,12 @@ const GestionEdificios = () => {
             preConfirm: () => {
                 const numero = document.getElementById('swal-num').value;
                 const fileInput = document.getElementById('swal-img-file');
-                
+
                 if (!numero) {
                     Swal.showValidationMessage('El número de territorio es obligatorio');
                     return false;
                 }
-                
+
                 return new Promise((resolve) => {
                     if (fileInput.files.length > 0) {
                         const file = fileInput.files[0];
@@ -85,37 +94,31 @@ const GestionEdificios = () => {
 
         if (formValues && formValues.numero) {
             try {
-                const res = await fetch(`${api}/territorios/agregar`, {
+                await authFetch(`${api}/api/territorios/agregar`, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    credentials: 'include',
                     body: JSON.stringify(formValues)
                 });
-                if (res.ok) {
-                    Toast.fire({ icon: 'success', title: 'Territorio creado' });
-                    fetchData();
-                } else throw new Error("Error backend");
+                Toast.fire({ icon: 'success', title: 'Territorio creado' });
+                fetchData();
             } catch (e) {
+                console.error(e);
                 Toast.fire({ icon: 'error', title: 'No se pudo crear el territorio' });
             }
         }
     };
 
     const editarAsignacion = async (territorio, asignadoAId) => {
-        const usuarioAsignado = usuarios.find(u => u.id === parseInt(asignadoAId));
+        const usuarioAsignado = usuarios.find(u => u.id === parseInt(asignadoAId, 10));
         const updated = { ...territorio, asignadoA: usuarioAsignado || null };
         try {
-            const res = await fetch(`${api}/territorios/editar/${territorio.id}`, {
+            await authFetch(`${api}/api/territorios/editar/${territorio.id}`, {
                 method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                credentials: 'include',
                 body: JSON.stringify(updated)
             });
-            if (res.ok) {
-                Toast.fire({ icon: 'success', title: 'Asignación actualizada' });
-                fetchData();
-            }
+            Toast.fire({ icon: 'success', title: 'Asignación actualizada' });
+            fetchData();
         } catch (e) {
+            console.error(e);
             Toast.fire({ icon: 'error', title: 'Error al actualizar' });
         }
     };
@@ -131,13 +134,16 @@ const GestionEdificios = () => {
         });
         if (result.isConfirmed) {
             try {
-                const res = await fetch(`${api}/territorios/borrar/${id}`, { method: 'DELETE', credentials: 'include' });
-                if (res.ok) {
-                    Toast.fire({ icon: 'success', title: 'Territorio borrado' });
-                    setTerritorioSeleccionado(null);
-                    fetchData();
-                }
-            } catch (e) {}
+                await authFetch(`${api}/api/territorios/borrar/${id}`, {
+                    method: 'DELETE'
+                });
+                Toast.fire({ icon: 'success', title: 'Territorio borrado' });
+                setTerritorioSeleccionado(null);
+                fetchData();
+            } catch (e) {
+                console.error(e);
+                Toast.fire({ icon: 'error', title: 'No se pudo borrar el territorio' });
+            }
         }
     };
 
@@ -162,34 +168,36 @@ const GestionEdificios = () => {
                     calleEste: document.getElementById('swal-este').value,
                     calleOeste: document.getElementById('swal-oeste').value,
                     territorio: { id: territorioId }
-                }
+                };
             }
         });
         if (formValues && formValues.nombre) {
             try {
-                const res = await fetch(`${api}/manzanas/agregar`, {
+                await authFetch(`${api}/manzanas/agregar`, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    credentials: 'include',
                     body: JSON.stringify(formValues)
                 });
-                if (res.ok) {
-                    Toast.fire({ icon: 'success', title: 'Manzana creada' });
-                    fetchData();
-                }
-            } catch (e) {}
+                Toast.fire({ icon: 'success', title: 'Manzana creada' });
+                fetchData();
+            } catch (e) {
+                console.error(e);
+                Toast.fire({ icon: 'error', title: 'No se pudo crear la manzana' });
+            }
         }
     };
 
     const borrarManzana = async (id) => {
-        if (confirm("¿Seguro que deseas borrar esta manzana?")) {
+        if (window.confirm("¿Seguro que deseas borrar esta manzana?")) {
             try {
-                const res = await fetch(`${api}/manzanas/borrar/${id}`, { method: 'DELETE', credentials: 'include' });
-                if (res.ok) {
-                    Toast.fire({ icon: 'success', title: 'Manzana borrada' });
-                    fetchData();
-                }
-            } catch (e) {}
+                await authFetch(`${api}/manzanas/borrar/${id}`, {
+                    method: 'DELETE'
+                });
+                Toast.fire({ icon: 'success', title: 'Manzana borrada' });
+                fetchData();
+            } catch (e) {
+                console.error(e);
+                Toast.fire({ icon: 'error', title: 'No se pudo borrar la manzana' });
+            }
         }
     };
 
@@ -214,26 +222,24 @@ const GestionEdificios = () => {
             preConfirm: () => {
                 const dir = document.getElementById('swal-dir').value;
                 const cat = document.getElementById('swal-cat').value;
-                const pisos = parseInt(document.getElementById('swal-pisos').value) || 1;
-                const dptos = parseInt(document.getElementById('swal-dptos').value) || 1;
-                
+                const pisos = parseInt(document.getElementById('swal-pisos').value, 10) || 1;
+                const dptos = parseInt(document.getElementById('swal-dptos').value, 10) || 1;
+
                 if (!dir) {
                     Swal.showValidationMessage('La dirección es obligatoria');
                     return false;
                 }
-                
-                // Autogeneración de departamentos
+
                 const letras = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T'];
                 const departamentos = [];
-                
-                // Si es Casa o Negocio, solo creamos 1 timbre
+
                 if (cat === 'Casa' || cat === 'Negocio') {
                     departamentos.push({ piso: "PB", letra: "-", estado: "No visitado", tocar: true });
                 } else {
                     for (let p = 0; p <= pisos; p++) {
                         let pisoNombre = p === 0 ? "PB" : p.toString();
                         for (let d = 0; d < dptos; d++) {
-                            let letraNombre = letras[d] || (d+1).toString();
+                            let letraNombre = letras[d] || (d + 1).toString();
                             departamentos.push({
                                 piso: pisoNombre,
                                 letra: letraNombre,
@@ -243,7 +249,7 @@ const GestionEdificios = () => {
                         }
                     }
                 }
-                
+
                 return {
                     direccion: dir,
                     categoria: cat,
@@ -258,35 +264,35 @@ const GestionEdificios = () => {
         if (formValues && formValues.direccion) {
             Swal.fire({ title: 'Creando...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
             try {
-                const res = await fetch(`${api}/edificios/agregar`, {
+                await authFetch(`${api}/edificios/agregar`, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    credentials: 'include',
                     body: JSON.stringify(formValues)
                 });
-                if (res.ok) {
-                    Swal.fire('Éxito', 'Edificio y timbres creados', 'success');
-                    fetchData();
-                }
+                Swal.fire('Éxito', 'Edificio y timbres creados', 'success');
+                fetchData();
             } catch (e) {
+                console.error(e);
                 Swal.fire('Error', 'No se pudo crear', 'error');
             }
         }
     };
 
     const borrarEdificio = async (id) => {
-        if (confirm("¿Borrar este edificio y todos sus timbres?")) {
+        if (window.confirm("¿Borrar este edificio y todos sus timbres?")) {
             try {
-                const res = await fetch(`${api}/edificios/borrar/${id}`, { method: 'DELETE', credentials: 'include' });
-                if (res.ok) {
-                    Toast.fire({ icon: 'success', title: 'Borrado' });
-                    setEdificioSeleccionado(null);
-                    fetchData();
-                }
-            } catch (e) {}
+                await authFetch(`${api}/edificios/borrar/${id}`, {
+                    method: 'DELETE'
+                });
+                Toast.fire({ icon: 'success', title: 'Borrado' });
+                setEdificioSeleccionado(null);
+                fetchData();
+            } catch (e) {
+                console.error(e);
+                Toast.fire({ icon: 'error', title: 'No se pudo borrar el edificio' });
+            }
         }
     };
-    
+
     const agregarDptoManual = async (edificioId) => {
         const { value: formValues } = await Swal.fire({
             title: 'Agregar Timbre Manual',
@@ -304,35 +310,41 @@ const GestionEdificios = () => {
                     estado: "No visitado",
                     tocar: true,
                     edificio: { id: edificioId }
-                }
+                };
             }
         });
         if (formValues && formValues.piso) {
             try {
-                const res = await fetch(`${api}/departamentos/agregar`, {
+                await authFetch(`${api}/departamentos/agregar`, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    credentials: 'include',
                     body: JSON.stringify(formValues)
                 });
-                if (res.ok) fetchData();
-            } catch (e) {}
+                fetchData();
+            } catch (e) {
+                console.error(e);
+                Toast.fire({ icon: 'error', title: 'No se pudo agregar el timbre' });
+            }
         }
     };
 
     const borrarDpto = async (id) => {
-        if (confirm("¿Borrar este timbre?")) {
+        if (window.confirm("¿Borrar este timbre?")) {
             try {
-                const res = await fetch(`${api}/departamentos/borrar/${id}`, { method: 'DELETE', credentials: 'include' });
-                if (res.ok) fetchData();
-            } catch (e) {}
+                await authFetch(`${api}/departamentos/borrar/${id}`, {
+                    method: 'DELETE'
+                });
+                fetchData();
+            } catch (e) {
+                console.error(e);
+                Toast.fire({ icon: 'error', title: 'No se pudo borrar el timbre' });
+            }
         }
     };
 
     if (loading) return <div className="text-center mt-5"><div className="spinner-border text-primary" role="status"></div></div>;
 
     const currentTerritorioFull = territorioSeleccionado ? territorios.find(t => t.id === territorioSeleccionado.id) : null;
-    const currentManzanaFull = currentTerritorioFull && manzanaSeleccionada ? currentTerritorioFull.manzanas.find(m => m.id === manzanaSeleccionada.id) : null;
+    const currentManzanaFull = currentTerritorioFull && manzanaSeleccionada ? currentTerritorioFull.manzanas?.find(m => m.id === manzanaSeleccionada.id) : null;
     const currentEdificioFull = currentManzanaFull && edificioSeleccionado ? currentManzanaFull.edificios?.find(e => e.id === edificioSeleccionado.id) : null;
 
     return (
@@ -343,7 +355,7 @@ const GestionEdificios = () => {
                     <i className="bi bi-file-earmark-pdf-fill me-2"></i>Exportar S-13 (Registro)
                 </button>
             </div>
-            
+
             <div className="row g-4">
                 {/* LISTA DE TERRITORIOS (Se oculta si entramos a una manzana) */}
                 {!manzanaSeleccionada && (
@@ -361,8 +373,8 @@ const GestionEdificios = () => {
                                 ) : (
                                     <div className="list-group list-group-flush border-0">
                                         {territorios.map(t => (
-                                            <button 
-                                                key={t.id} 
+                                            <button
+                                                key={t.id}
                                                 onClick={() => setTerritorioSeleccionado(t)}
                                                 className={`list-group-item list-group-item-action d-flex justify-content-between align-items-center rounded-3 mb-1 border-0 ${territorioSeleccionado?.id === t.id ? 'active shadow-sm' : 'bg-body'}`}
                                             >
@@ -384,7 +396,7 @@ const GestionEdificios = () => {
 
                 {/* DETALLE DEL TERRITORIO O MANZANA */}
                 <div className={manzanaSeleccionada ? "col-12" : "col-12 col-md-7 col-lg-8"}>
-                    
+
                     {/* VISTA: EDIFICIO -> DEPARTAMENTOS */}
                     {edificioSeleccionado && currentEdificioFull ? (
                         <div className="card shadow-sm border-0 animate__animated animate__fadeIn">
@@ -404,11 +416,11 @@ const GestionEdificios = () => {
                             </div>
                             <div className="card-body bg-body-tertiary">
                                 <div className="row g-2">
-                                    {(currentEdificioFull.departamentos || []).sort((a,b) => a.piso.localeCompare(b.piso) || a.letra.localeCompare(b.letra)).map(dpto => (
+                                    {(currentEdificioFull.departamentos || []).sort((a, b) => a.piso.localeCompare(b.piso) || a.letra.localeCompare(b.letra)).map(dpto => (
                                         <div className="col-4 col-sm-3 col-md-2" key={dpto.id}>
                                             <div className="card border-0 shadow-sm text-center position-relative">
                                                 <div className="card-body p-2">
-                                                    <button className="btn btn-sm btn-link text-danger position-absolute" style={{top: -5, right: -5, padding: 0}} onClick={() => borrarDpto(dpto.id)}>
+                                                    <button className="btn btn-sm btn-link text-danger position-absolute" style={{ top: -5, right: -5, padding: 0 }} onClick={() => borrarDpto(dpto.id)}>
                                                         <i className="bi bi-x-circle-fill"></i>
                                                     </button>
                                                     <div className="fw-bold">{dpto.piso}-{dpto.letra}</div>
@@ -419,8 +431,8 @@ const GestionEdificios = () => {
                                 </div>
                             </div>
                         </div>
-                    ) : 
-                    
+                    ) :
+
                     /* VISTA: MANZANA -> EDIFICIOS */
                     manzanaSeleccionada && currentManzanaFull ? (
                         <div className="card shadow-sm border-0 animate__animated animate__fadeIn">
@@ -465,8 +477,8 @@ const GestionEdificios = () => {
                                 </div>
                             </div>
                         </div>
-                    ) : 
-                    
+                    ) :
+
                     /* VISTA: TERRITORIO -> MANZANAS */
                     currentTerritorioFull ? (
                         <div className="card shadow-sm border-0 animate__animated animate__fadeIn">
@@ -484,7 +496,7 @@ const GestionEdificios = () => {
                                 <div className="row mb-4 bg-body-tertiary p-3 rounded-3 g-3">
                                     <div className="col-12 col-md-6">
                                         <label className="form-label fw-semibold text-body-secondary small mb-1">Asignar a:</label>
-                                        <select 
+                                        <select
                                             className="form-select border-0 shadow-sm"
                                             value={currentTerritorioFull.asignadoA?.id || ""}
                                             onChange={(e) => editarAsignacion(currentTerritorioFull, e.target.value)}
@@ -552,7 +564,6 @@ const GestionEdificios = () => {
                     )}
                 </div>
             </div>
-
         </div>
     );
 };
