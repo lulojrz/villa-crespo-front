@@ -250,7 +250,7 @@ const PredicacionPublica = () => {
             const res = await authFetch(`${API}/usuarios/habilitados-publica`);
             const data = await res.json();
             const filtrados = (Array.isArray(data) ? data : [])
-                .filter(u => u.carrito || u.banner)
+                .filter(u => u.tieneCarrito || u.tieneBanner)
                 .sort((a, b) => `${a.apellido || ''} ${a.nombre || ''}`.localeCompare(`${b.apellido || ''} ${b.nombre || ''}`, 'es'));
             setHermanosCarrito(filtrados);
             hermanosCargadosRef.current = true;
