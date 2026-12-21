@@ -24,9 +24,9 @@ const AdminSalidas = () => {
         setLoading(true);
         try {
             const [resDisp, resSalidas, resTerr] = await Promise.all([
-                authFetch(`${api}/disponibilidades/traer`),
-                authFetch(`${api}/salidas/traer`),
-                authFetch(`${api}/territorios/traer`)
+                authFetch(`${api}/api/disponibilidades/traer`),
+                authFetch(`${api}/api/salidas/traer`),
+                authFetch(`${api}/api/territorios/traer`)
             ]);
             setDisponibilidades(await resDisp.json());
             setSalidas(await resSalidas.json());

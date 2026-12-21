@@ -117,7 +117,7 @@ export const NumerosProvider = ({ children }) => {
         setLoadingTerritorios(true);
         try {
             const timestamp = new Date().getTime();
-            const res = await authFetch(`${api}/territorios/traer?t=${timestamp}`);
+            const res = await authFetch(`${api}/api/territorios/traer?t=${timestamp}`);
             const data = await res.json();
             setTerritorios(data);
             return data;
