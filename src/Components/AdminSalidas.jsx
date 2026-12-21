@@ -3,7 +3,7 @@ import Swal from 'sweetalert2';
 import { NumerosContext } from '../context/NumerosContext';
 const AdminSalidas = () => {
     const api = import.meta.env.VITE_API_URL;
-    const {authFetch} = useContext(NumerosContext)
+    const { authFetch } = useContext(NumerosContext)
     const [disponibilidades, setDisponibilidades] = useState([]);
     const [salidas, setSalidas] = useState([]);
     const [territorios, setTerritorios] = useState([]);
@@ -24,7 +24,7 @@ const AdminSalidas = () => {
         setLoading(true);
         try {
             const [resDisp, resSalidas, resTerr] = await Promise.all([
-                authFetch(`${api}/api/disponibilidades/traer`),
+                authFetch(`${api}/api/salidas/disponibilidades/todas`),
                 authFetch(`${api}/api/salidas/traer`),
                 authFetch(`${api}/api/territorios/traer`)
             ]);
@@ -106,7 +106,7 @@ const AdminSalidas = () => {
                                 <div className="p-4 text-center text-muted">Ningún hermano ha cargado disponibilidades aún.</div>
                             ) : (
                                 <div className="accordion accordion-flush" id="accordionDisp">
-                                    {['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'].map(dia => {
+                                    {['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'].map(dia => {
                                         const lista = dispPorDia[dia];
                                         if (!lista) return null;
                                         return (
@@ -121,7 +121,7 @@ const AdminSalidas = () => {
                                                         <ul className="list-group list-group-flush">
                                                             {lista.map(d => (
                                                                 <li key={d.id} className="list-group-item d-flex justify-content-between align-items-center">
-                                                                    <span><i className="bi bi-person-fill me-2 text-primary"></i>{d.usuario?.nombre} {d.usuario?.apellido}</span>
+                                                                    <span><i className="bi bi-person-fill me-2 text-primary"></i>{d.nombreCompleto}</span>
                                                                     <span className="badge bg-secondary rounded-pill">{d.hora} hs</span>
                                                                 </li>
                                                             ))}
@@ -164,7 +164,9 @@ const AdminSalidas = () => {
                                     <select className="form-select" required value={conductorId} onChange={e => setConductorId(e.target.value)}>
                                         <option value="">Seleccione...</option>
                                         {disponibilidades.map(d => (
-                                            <option key={d.id} value={d.usuario?.id}>{d.usuario?.nombre} {d.usuario?.apellido} ({d.diaSemana} {d.hora}hs)</option>
+                                            <option key={d.id} value={d.usuarioId}>
+                                                {d.nombreCompleto} ({d.diaSemana} {d.hora}hs)
+                                            </option>
                                         ))}
                                     </select>
                                 </div>
@@ -226,7 +228,7 @@ const AdminSalidas = () => {
                         {salidas.length === 0 ? (
                             <div className="list-group-item text-center text-muted py-4">No hay salidas programadas.</div>
                         ) : (
-                            salidas.sort((a,b) => a.fecha.localeCompare(b.fecha)).map(s => (
+                            salidas.sort((a, b) => a.fecha.localeCompare(b.fecha)).map(s => (
                                 <div key={s.id} className="list-group-item list-group-item-action d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2">
                                     <div>
                                         <h6 className="fw-bold mb-1 d-flex flex-wrap align-items-center gap-2">
