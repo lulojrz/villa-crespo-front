@@ -3,13 +3,13 @@ import { Link } from 'react-router-dom';
 import Swal from 'sweetalert2';
 import { NumerosContext } from '../context/NumerosContext';
 import { useAuth } from '../context/AuthContext';
-import { 
-    ROLES, 
-    ASIGNACIONES, 
-    normalizarRol, 
-    normalizarAsignacion, 
-    esAnciano, 
-    puedeAdministrarUsuarios 
+import {
+    ROLES,
+    ASIGNACIONES,
+    normalizarRol,
+    normalizarAsignacion,
+    esAnciano,
+    puedeAdministrarUsuarios
 } from '../utils/permisos';
 import { exportarInformePublicaPDF } from '../utils/exportPublicaPDF';
 
@@ -24,6 +24,7 @@ const INITIAL_FORM = {
     grupo_servicio: '',
     carrito: false,
     banner: false,
+    conductor: false,
     habilitacionPublica: false
 };
 
@@ -90,7 +91,8 @@ const AdminUsuarios = () => {
             grupo_servicio: grupoNum && grupoNum !== '0' ? `Grupo ${grupoNum}` : '',
             carrito: Boolean(user.carrito),
             banner: Boolean(user.banner),
-            habilitacionPublica: Boolean(user.habilitacionPublica)
+            habilitacionPublica: Boolean(user.habilitacionPublica),
+            conductor: Boolean(user.conductor)
         };
     };
 
@@ -109,7 +111,8 @@ const AdminUsuarios = () => {
             grupoServicio: grupoNumero,
             carrito: Boolean(formData.carrito),
             banner: Boolean(formData.banner),
-            habilitacionPublica: Boolean(formData.habilitacionPublica)
+            habilitacionPublica: Boolean(formData.habilitacionPublica),
+            conductor: Boolean(formData.conductor)
         };
 
         if (!esEdicion || (formData.contrasena && formData.contrasena.trim() !== '')) {
@@ -295,7 +298,7 @@ const AdminUsuarios = () => {
     const limpiarFiltros = () => {
         setBusqueda('');
         setFiltroRol('todos');
-        setFiltroGrupo('todos');        setFiltroInventario('todos');
+        setFiltroGrupo('todos'); setFiltroInventario('todos');
         setPaginaActual(0);
     };
 
@@ -352,7 +355,7 @@ const AdminUsuarios = () => {
             const num = String(raw || '').replace(/\D/g, '');
             if (num !== filtroGrupo) return false;
         }
-        
+
         return true;
     });
 
@@ -396,7 +399,7 @@ const AdminUsuarios = () => {
                                 <span>Lista de Usuarios</span>
                                 <span className="badge bg-secondary fs-6">{totalElementos}</span>
                             </h4>
-                            <button 
+                            <button
                                 type="button"
                                 className="btn btn-sm btn-outline-danger fw-semibold w-100 w-sm-auto"
                                 onClick={() => exportarInformePublicaPDF(api)}
@@ -425,8 +428,8 @@ const AdminUsuarios = () => {
 
                                 <div className="col-6 col-sm-4 col-md-2">
                                     <label className="form-label fw-semibold text-muted small mb-1">Rol:</label>
-                                    <select 
-                                        className="form-select form-select-sm" 
+                                    <select
+                                        className="form-select form-select-sm"
                                         value={filtroRol}
                                         onChange={(e) => {
                                             setFiltroRol(e.target.value);
@@ -443,8 +446,8 @@ const AdminUsuarios = () => {
 
                                 <div className="col-6 col-sm-4 col-md-2">
                                     <label className="form-label fw-semibold text-muted small mb-1">Grupo:</label>
-                                    <select 
-                                        className="form-select form-select-sm" 
+                                    <select
+                                        className="form-select form-select-sm"
                                         value={filtroGrupo}
                                         onChange={(e) => {
                                             setFiltroGrupo(e.target.value);
@@ -460,12 +463,12 @@ const AdminUsuarios = () => {
                                     </select>
                                 </div>
 
-                                
+
 
                                 <div className="col-6 col-sm-6 col-md-2">
                                     <label className="form-label fw-semibold text-muted small mb-1">Inventario:</label>
-                                    <select 
-                                        className="form-select form-select-sm" 
+                                    <select
+                                        className="form-select form-select-sm"
                                         value={filtroInventario}
                                         onChange={(e) => {
                                             setFiltroInventario(e.target.value);
@@ -530,7 +533,7 @@ const AdminUsuarios = () => {
                                                         <td className="text-muted">{u.usuario}</td>
                                                         <td className="text-center">
                                                             {tieneNumero ? (
-                                                                <a 
+                                                                <a
                                                                     href={`https://wa.me/${numLimpiado}?text=${encodeURIComponent(`Hola ${u.nombre}, `)}`}
                                                                     target="_blank" rel="noopener noreferrer"
                                                                     className="btn btn-sm btn-success rounded-pill fw-semibold shadow-sm px-2 py-0"
@@ -607,7 +610,7 @@ const AdminUsuarios = () => {
                                                                     )}
                                                                 </div>
                                                                 {tieneNumero && (
-                                                                    <a 
+                                                                    <a
                                                                         href={`https://wa.me/${numLimpiado}?text=${encodeURIComponent(`Hola ${u.nombre}, `)}`}
                                                                         target="_blank" rel="noopener noreferrer"
                                                                         className="btn btn-sm btn-success rounded-pill fw-semibold shadow-sm px-3 py-1"
@@ -689,7 +692,7 @@ const AdminUsuarios = () => {
                 {(clickAgregar || usuarioEditando) && (
                     <form onSubmit={usuarioEditando ? handleEditar : handleAgregar} className="mt-3">
                         <h4 className="mb-3">{usuarioEditando ? (tienePermisoGestion ? 'Editar Usuario' : 'Editar Mi Perfil') : 'Nuevo Usuario'}</h4>
-                        
+
                         <div className="row g-3">
                             <div className="col-12 col-md-6">
                                 <label className="form-label">Nombre</label>
@@ -816,13 +819,27 @@ const AdminUsuarios = () => {
                                 <label className="form-check-label" htmlFor="checkBanner">Tiene Banner 🏳️</label>
                             </div>
                             <div className="form-check form-switch">
-                                <input 
-                                    className="form-check-input border-primary" 
-                                    type="checkbox" 
-                                    name="habilitacionPublica" 
-                                    id="checkHabilitacion" 
-                                    checked={formData.habilitacionPublica} 
-                                    onChange={(e) => setFormData({ ...formData, habilitacionPublica: e.target.checked })} 
+                                <input
+                                    className="form-check-input border-success"
+                                    type="checkbox"
+                                    name="conductor"
+                                    id="checkConductor"
+                                    checked={formData.conductor}
+                                    onChange={(e) => setFormData({ ...formData, conductor: e.target.checked })}
+                                    disabled={!tienePermisoGestion}
+                                />
+                                <label className="form-check-label fw-semibold text-success" htmlFor="checkConductor">
+                                    Conductor
+                                </label>
+                            </div>
+                            <div className="form-check form-switch">
+                                <input
+                                    className="form-check-input border-primary"
+                                    type="checkbox"
+                                    name="habilitacionPublica"
+                                    id="checkHabilitacion"
+                                    checked={formData.habilitacionPublica}
+                                    onChange={(e) => setFormData({ ...formData, habilitacionPublica: e.target.checked })}
                                     disabled={!tienePermisoGestion}
                                 />
                                 <label className="form-check-label fw-semibold text-primary" htmlFor="checkHabilitacion">Apto Pública 🌟</label>
