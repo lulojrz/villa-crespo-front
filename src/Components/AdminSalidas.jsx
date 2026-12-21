@@ -1,7 +1,7 @@
 ﻿import React, { useState, useEffect } from 'react';
 import Swal from 'sweetalert2';
 import useContext from 'react';
-import { NumerosContext } from '../context/NumerosContext.jsx';
+import { NumerosContext } from '../context/NumerosContext';
 const AdminSalidas = () => {
     const api = import.meta.env.VITE_API_URL;
     const {authFetch} = useContext(NumerosContext)
