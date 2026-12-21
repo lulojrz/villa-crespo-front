@@ -764,7 +764,7 @@ const PredicacionPublica = () => {
                                 <div className="row g-2">
                                     {hermanosCarrito.map(h => {
                                         const nombre = [h.nombre, h.apellido].filter(Boolean).join(' ') || h.usuario;
-                                        const wppLink = buildWhatsappLink(h.telefono, nombre);
+                                        const wppLink = buildWhatsappLink(h.numeroTelefono, nombre);
                                         return (
                                             <div key={h.id || h.usuario} className="col-12 col-sm-6 col-md-4">
                                                 <div className="d-flex align-items-center gap-2 p-2 rounded-3 border bg-body-tertiary h-100">
