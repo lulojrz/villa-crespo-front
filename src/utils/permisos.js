@@ -2,7 +2,7 @@
  * Gestión centralizada de Roles y Asignaciones:
  * - Roles: ANCIANO, SIERVO_MINISTERIAL, PRECURSOR_REGULAR, PUBLICADOR.
  * - Todos los ANCIANO (sin importar asignación) y cualquiera con asignación 'soporte' administran todo.
- * - SIERVO_MINISTERIAL con otras asignaciones administran según su área:
+ * - SIERVO_MINISTERIAL o anciano con otras asignaciones administran según su área:
  *    * servicio: administra todo.
  *    * publica: solo administra predicación pública.
  *    * territorios: solo telefónica y edificios.
@@ -117,9 +117,6 @@ export const puedeAdministrar = (rolOUsuario, asignacion) => {
   ].includes(a);
 };
 
-/**
- * Administra predicación pública: ANCIANO, soporte, servicio o Siervo Ministerial con 'publica'.
- */
 export const puedeAdministrarPublica = (rolOUsuario, asignacion) => {
   if (puedeAdministrarTodo(rolOUsuario, asignacion)) return true;
   const { rol, asig } = extraerCredenciales(rolOUsuario, asignacion);
