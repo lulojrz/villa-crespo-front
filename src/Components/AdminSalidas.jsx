@@ -19,6 +19,12 @@ const AdminSalidas = () => {
     const Toast = Swal.mixin({
         toast: true, position: 'top-end', showConfirmButton: false, timer: 2000, timerProgressBar: true
     });
+    const normalizarDia = (dia) =>
+        String(dia || '')
+            .trim()
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '');
 
     const fetchData = useCallback(async () => {
         setLoading(true);
@@ -83,8 +89,9 @@ const AdminSalidas = () => {
 
     // Agrupar disponibilidades por día para una mejor visualización
     const dispPorDia = disponibilidades.reduce((acc, d) => {
-        if (!acc[d.diaSemana]) acc[d.diaSemana] = [];
-        acc[d.diaSemana].push(d);
+        const clave = normalizarDia(d.diaSemana);
+        if (!acc[clave]) acc[clave] = [];
+        acc[clave].push(d);
         return acc;
     }, {});
 
@@ -107,16 +114,17 @@ const AdminSalidas = () => {
                             ) : (
                                 <div className="accordion accordion-flush" id="accordionDisp">
                                     {['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'].map(dia => {
-                                        const lista = dispPorDia[dia];
+                                        const clave = normalizarDia(dia);
+                                        const lista = dispPorDia[clave];
                                         if (!lista) return null;
                                         return (
                                             <div className="accordion-item" key={dia}>
                                                 <h2 className="accordion-header">
-                                                    <button className="accordion-button collapsed fw-bold" type="button" data-bs-toggle="collapse" data-bs-target={`#col-${dia}`}>
+                                                    <button className="accordion-button collapsed fw-bold" type="button" data-bs-toggle="collapse" data-bs-target={`#col-${clave}`}>
                                                         {dia}s ({lista.length})
                                                     </button>
                                                 </h2>
-                                                <div id={`col-${dia}`} className="accordion-collapse collapse" data-bs-parent="#accordionDisp">
+                                                <div id={`col-${clave}`} className="accordion-collapse collapse" data-bs-parent="#accordionDisp">
                                                     <div className="accordion-body p-0">
                                                         <ul className="list-group list-group-flush">
                                                             {lista.map(d => (
@@ -129,7 +137,7 @@ const AdminSalidas = () => {
                                                     </div>
                                                 </div>
                                             </div>
-                                        )
+                                        );
                                     })}
                                 </div>
                             )}
