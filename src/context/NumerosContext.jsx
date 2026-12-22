@@ -265,26 +265,21 @@ export const NumerosProvider = ({ children }) => {
         }
     };
 
-    const reiniciarContesta = async (filtrados) => {
-        const reiniciados = filtrados.map((num) => ({
-            ...num,
-            contesta: false,
-            tocar: num.tocar !== undefined ? num.tocar : true,
-            ultUsuario: num.ultUsuario?.usuario ? { usuario: num.ultUsuario.usuario } : null
-        }));
+   const reiniciarContesta = async (filtrados) => {
+        const ids = filtrados.map((num) => num.id);
+        if (ids.length === 0) return;
 
-        setNumeros(prev => prev.map(n => {
-            const updated = reiniciados.find(f => f.id === n.id);
-            return updated ? updated : n;
-        }));
+        // Actualización optimista inmediata en la UI
+        const idsSet = new Set(ids);
+        setNumeros(prev => prev.map(n =>
+            idsSet.has(n.id) ? { ...n, contesta: false } : n
+        ));
 
         try {
-            await ejecutarEnLotes(reiniciados, (num) =>
-                authFetch(`${api}/api/editar/${num.id}`, {
-                    method: 'PUT',
-                    body: JSON.stringify(num)
-                })
-            );
+            await authFetch(`${api}/api/reiniciar-contesta`, {
+                method: 'PUT',
+                body: JSON.stringify(ids)
+            });
             Toast.fire({ icon: 'success', title: 'Números marcados como "No contesta"' });
         } catch (err) {
             Toast.fire({ icon: 'error', title: 'Error al reiniciar contesta' });
