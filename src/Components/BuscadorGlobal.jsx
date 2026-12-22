@@ -46,6 +46,11 @@ const BuscadorGlobal = () => {
             setFiltroTipo('todos');
         }
     }, [isSearchOpen]);
+    const listaTerritorios = useMemo(() => {
+    if (Array.isArray(territorios)) return territorios;
+    if (Array.isArray(territorios?.content)) return territorios.content;
+    return [];
+}, [territorios]);
 
     // Resultados calculados con memoización
     const resultados = useMemo(() => {
@@ -63,7 +68,7 @@ const BuscadorGlobal = () => {
         const resTelefonos = [];
 
         // 1. Buscar en Territorios, Manzanas y Edificios
-        (territorios || []).forEach(t => {
+        (listaTerritorios || []).forEach(t => {
             // Territorio directo
             const matchTerNumero = matchAllTerms(`territorio ${t.numero} ${t.asignadoA?.nombre || ''}`);
             if (matchTerNumero) {
