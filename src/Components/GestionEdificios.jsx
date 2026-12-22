@@ -13,6 +13,10 @@ const GestionEdificios = () => {
     const [manzanaSeleccionada, setManzanaSeleccionada] = useState(null);
     const [edificioSeleccionado, setEdificioSeleccionado] = useState(null);
 
+    const [manzanas, setManzanas] = useState([]);
+    const [loadingManzanas, setLoadingManzanas] = useState(false);
+
+
     const api = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
     const Toast = useMemo(() => Swal.mixin({
         toast: true, position: 'top-end', showConfirmButton: false, timer: 3000, timerProgressBar: true
@@ -21,7 +25,7 @@ const GestionEdificios = () => {
     const fetchData = useCallback(async () => {
         setLoading(true);
         try {
-           const [resTerr, resUsu] = await Promise.all([
+            const [resTerr, resUsu] = await Promise.all([
                 authFetch(`${api}/api/territorios/traer?page=0&size=100`),
                 authFetch(`${api}/usuarios/conductores`)
             ]);
@@ -139,6 +143,7 @@ const GestionEdificios = () => {
                 });
                 Toast.fire({ icon: 'success', title: 'Territorio borrado' });
                 setTerritorioSeleccionado(null);
+                setManzanas([]);
                 fetchData();
             } catch (e) {
                 console.error(e);
@@ -146,6 +151,23 @@ const GestionEdificios = () => {
             }
         }
     };
+    const cargarManzanas = useCallback(async (territorioId) => {
+        if (!territorioId) {
+            setManzanas([]);
+            return;
+        }
+        setLoadingManzanas(true);
+        try {
+            const res = await authFetch(`${api}/api/manzanas/territorio/${territorioId}`);
+            const data = await res.json();
+            setManzanas(Array.isArray(data) ? data : []);
+        } catch (error) {
+            console.error("Error cargando manzanas:", error);
+            setManzanas([]);
+        } finally {
+            setLoadingManzanas(false);
+        }
+    }, [api, authFetch]);
 
     const agregarManzana = async (territorioId) => {
         const { value: formValues } = await Swal.fire({
@@ -173,12 +195,13 @@ const GestionEdificios = () => {
         });
         if (formValues && formValues.nombre) {
             try {
-                await authFetch(`${api}/manzanas/agregar`, {
+                await authFetch(`${api}/api/manzanas/agregar`, {
                     method: 'POST',
                     body: JSON.stringify(formValues)
                 });
                 Toast.fire({ icon: 'success', title: 'Manzana creada' });
-                fetchData();
+                // En agregarManzana (después del Toast de éxito):
+                await cargarManzanas(territorioId);
             } catch (e) {
                 console.error(e);
                 Toast.fire({ icon: 'error', title: 'No se pudo crear la manzana' });
@@ -189,11 +212,15 @@ const GestionEdificios = () => {
     const borrarManzana = async (id) => {
         if (window.confirm("¿Seguro que deseas borrar esta manzana?")) {
             try {
-                await authFetch(`${api}/manzanas/borrar/${id}`, {
+                await authFetch(`${api}/api/manzanas/borrar/${id}`, {
                     method: 'DELETE'
                 });
                 Toast.fire({ icon: 'success', title: 'Manzana borrada' });
-                fetchData();
+
+                // En borrarManzana (después del Toast de éxito):
+                if (territorioSeleccionado?.id) {
+                    await cargarManzanas(territorioSeleccionado.id);
+                }
             } catch (e) {
                 console.error(e);
                 Toast.fire({ icon: 'error', title: 'No se pudo borrar la manzana' });
@@ -341,10 +368,16 @@ const GestionEdificios = () => {
         }
     };
 
+
+
+
+
     if (loading) return <div className="text-center mt-5"><div className="spinner-border text-primary" role="status"></div></div>;
 
     const currentTerritorioFull = territorioSeleccionado ? territorios.find(t => t.id === territorioSeleccionado.id) : null;
-    const currentManzanaFull = currentTerritorioFull && manzanaSeleccionada ? currentTerritorioFull.manzanas?.find(m => m.id === manzanaSeleccionada.id) : null;
+    const currentManzanaFull = manzanaSeleccionada
+        ? manzanas.find(m => m.id === manzanaSeleccionada.id) || manzanaSeleccionada
+        : null;
     const currentEdificioFull = currentManzanaFull && edificioSeleccionado ? currentManzanaFull.edificios?.find(e => e.id === edificioSeleccionado.id) : null;
 
     return (
@@ -375,7 +408,12 @@ const GestionEdificios = () => {
                                         {territorios.map(t => (
                                             <button
                                                 key={t.id}
-                                                onClick={() => setTerritorioSeleccionado(t)}
+                                                onClick={() => {
+                                                    setTerritorioSeleccionado(t);
+                                                    setManzanaSeleccionada(null);
+                                                    setEdificioSeleccionado(null);
+                                                    cargarManzanas(t.id);
+                                                }}
                                                 className={`list-group-item list-group-item-action d-flex justify-content-between align-items-center rounded-3 mb-1 border-0 ${territorioSeleccionado?.id === t.id ? 'active shadow-sm' : 'bg-body'}`}
                                             >
                                                 <div>
@@ -433,135 +471,143 @@ const GestionEdificios = () => {
                         </div>
                     ) :
 
-                    /* VISTA: MANZANA -> EDIFICIOS */
-                    manzanaSeleccionada && currentManzanaFull ? (
-                        <div className="card shadow-sm border-0 animate__animated animate__fadeIn">
-                            <div className="card-header bg-body border-bottom-0 pt-4 pb-2 d-flex justify-content-between align-items-center">
-                                <div>
-                                    <button className="btn btn-sm btn-light me-3 rounded-pill" onClick={() => setManzanaSeleccionada(null)}>
-                                        <i className="bi bi-arrow-left"></i> Volver a Manzanas
+                        /* VISTA: MANZANA -> EDIFICIOS */
+                        manzanaSeleccionada && currentManzanaFull ? (
+                            <div className="card shadow-sm border-0 animate__animated animate__fadeIn">
+                                <div className="card-header bg-body border-bottom-0 pt-4 pb-2 d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <button className="btn btn-sm btn-light me-3 rounded-pill" onClick={() => setManzanaSeleccionada(null)}>
+                                            <i className="bi bi-arrow-left"></i> Volver a Manzanas
+                                        </button>
+                                        <span className="h5 fw-bold mb-0 text-primary">{currentManzanaFull.nombre}</span>
+                                    </div>
+                                    <button className="btn btn-success btn-sm rounded-pill shadow-sm" onClick={() => agregarEdificio(currentManzanaFull.id)}>
+                                        <i className="bi bi-plus-lg me-1"></i> Nuevo Edificio
                                     </button>
-                                    <span className="h5 fw-bold mb-0 text-primary">{currentManzanaFull.nombre}</span>
                                 </div>
-                                <button className="btn btn-success btn-sm rounded-pill shadow-sm" onClick={() => agregarEdificio(currentManzanaFull.id)}>
-                                    <i className="bi bi-plus-lg me-1"></i> Nuevo Edificio
-                                </button>
-                            </div>
-                            <div className="card-body bg-body-tertiary">
-                                <div className="row g-3">
-                                    {(!currentManzanaFull.edificios || currentManzanaFull.edificios.length === 0) ? (
-                                        <div className="col-12 text-center py-4 text-muted">
-                                            No hay edificios creados en esta manzana.
-                                        </div>
-                                    ) : (
-                                        currentManzanaFull.edificios.map(e => (
-                                            <div className="col-12 col-md-6 col-xl-4" key={e.id}>
-                                                <div className="card h-100 border-0 shadow-sm">
-                                                    <div className="card-body">
-                                                        <div className="d-flex justify-content-between">
-                                                            <h6 className="fw-bold">{e.direccion}</h6>
-                                                            <button className="btn btn-sm btn-link text-danger p-0" onClick={() => borrarEdificio(e.id)}><i className="bi bi-trash"></i></button>
+                                <div className="card-body bg-body-tertiary">
+                                    <div className="row g-3">
+                                        {(!currentManzanaFull.edificios || currentManzanaFull.edificios.length === 0) ? (
+                                            <div className="col-12 text-center py-4 text-muted">
+                                                No hay edificios creados en esta manzana.
+                                            </div>
+                                        ) : (
+                                            currentManzanaFull.edificios.map(e => (
+                                                <div className="col-12 col-md-6 col-xl-4" key={e.id}>
+                                                    <div className="card h-100 border-0 shadow-sm">
+                                                        <div className="card-body">
+                                                            <div className="d-flex justify-content-between">
+                                                                <h6 className="fw-bold">{e.direccion}</h6>
+                                                                <button className="btn btn-sm btn-link text-danger p-0" onClick={() => borrarEdificio(e.id)}><i className="bi bi-trash"></i></button>
+                                                            </div>
+                                                            <span className="badge bg-secondary mb-2">{e.categoria}</span>
+                                                            <div className="text-muted small mb-3">
+                                                                {e.departamentos?.length || 0} timbres configurados
+                                                            </div>
+                                                            <button className="btn btn-outline-primary btn-sm w-100" onClick={() => setEdificioSeleccionado(e)}>
+                                                                <i className="bi bi-grid-3x3-gap"></i> Editar Timbres
+                                                            </button>
                                                         </div>
-                                                        <span className="badge bg-secondary mb-2">{e.categoria}</span>
-                                                        <div className="text-muted small mb-3">
-                                                            {e.departamentos?.length || 0} timbres configurados
-                                                        </div>
-                                                        <button className="btn btn-outline-primary btn-sm w-100" onClick={() => setEdificioSeleccionado(e)}>
-                                                            <i className="bi bi-grid-3x3-gap"></i> Editar Timbres
-                                                        </button>
                                                     </div>
                                                 </div>
-                                            </div>
-                                        ))
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-                    ) :
-
-                    /* VISTA: TERRITORIO -> MANZANAS */
-                    currentTerritorioFull ? (
-                        <div className="card shadow-sm border-0 animate__animated animate__fadeIn">
-                            <div className="card-body p-4">
-                                <div className="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-2">
-                                    <div>
-                                        <h4 className="fw-bold text-primary m-0">Territorio {currentTerritorioFull.numero}</h4>
-                                        <p className="text-muted mb-0 small">ID: {currentTerritorioFull.id}</p>
-                                    </div>
-                                    <button className="btn btn-outline-danger btn-sm rounded-pill px-3" onClick={() => borrarTerritorio(currentTerritorioFull.id)}>
-                                        <i className="bi bi-trash3 me-1"></i> Eliminar Territorio
-                                    </button>
-                                </div>
-
-                                <div className="row mb-4 bg-body-tertiary p-3 rounded-3 g-3">
-                                    <div className="col-12 col-md-6">
-                                        <label className="form-label fw-semibold text-body-secondary small mb-1">Asignar a:</label>
-                                        <select
-                                            className="form-select border-0 shadow-sm"
-                                            value={currentTerritorioFull.asignadoA?.id || ""}
-                                            onChange={(e) => editarAsignacion(currentTerritorioFull, e.target.value)}
-                                        >
-                                            <option value="">-- Disponible (Sin asignar) --</option>
-                                            {usuarios.map(u => (
-                                                <option key={u.id} value={u.id}>{u.nombre} {u.apellido}</option>
-                                            ))}
-                                        </select>
-                                    </div>
-                                    <div className="col-12 col-md-6">
-                                        {currentTerritorioFull.imagen && (
-                                            <button type="button" className="btn btn-outline-secondary w-100 h-100 d-flex align-items-center justify-content-center border-0 shadow-sm bg-body p-3" disabled title="La visualización de mapas está temporalmente deshabilitada.">
-                                                <i className="bi bi-map fs-4 me-2"></i> <span className="fw-semibold">Mapa en actualización</span>
-                                            </button>
+                                            ))
                                         )}
                                     </div>
                                 </div>
+                            </div>
+                        ) :
 
-                                <div className="d-flex justify-content-between align-items-center mb-3">
-                                    <h5 className="fw-bold m-0"><i className="bi bi-grid-3x3 text-body-secondary me-2"></i>Manzanas</h5>
-                                    <button className="btn btn-success btn-sm px-3 rounded-pill fw-semibold shadow-sm" onClick={() => agregarManzana(currentTerritorioFull.id)}>
-                                        <i className="bi bi-plus-lg me-1"></i> Nueva Manzana
-                                    </button>
-                                </div>
-
-                                {(!currentTerritorioFull.manzanas || currentTerritorioFull.manzanas.length === 0) ? (
-                                    <div className="alert alert-light border text-center py-4 text-muted">
-                                        <i className="bi bi-building fs-1 d-block mb-2 text-body-secondary opacity-50"></i>
-                                        No hay manzanas creadas en este territorio.
-                                    </div>
-                                ) : (
-                                    <div className="row g-3">
-                                        {currentTerritorioFull.manzanas.map(m => (
-                                            <div className="col-12 col-xl-6" key={m.id}>
-                                                <div className="card h-100 border bg-body rounded-3 shadow-sm position-relative">
-                                                    <div className="card-body">
-                                                        <div className="d-flex justify-content-between align-items-start mb-2">
-                                                            <h6 className="fw-bold text-primary m-0">{m.nombre}</h6>
-                                                            <button className="btn btn-link text-danger p-0" onClick={() => borrarManzana(m.id)}>
-                                                                <i className="bi bi-x-circle-fill fs-5"></i>
-                                                            </button>
-                                                        </div>
-                                                        <div className="text-muted small lh-sm mb-3">
-                                                            <div><span className="fw-semibold">Calles:</span> {m.calleNorte}, {m.calleSur}, {m.calleEste}, {m.calleOeste}</div>
-                                                        </div>
-                                                        <button className="btn btn-primary btn-sm w-100 fw-semibold" onClick={() => setManzanaSeleccionada(m)}>
-                                                            Gestionar Edificios ({m.edificios?.length || 0})
-                                                        </button>
-                                                    </div>
-                                                </div>
+                            /* VISTA: TERRITORIO -> MANZANAS */
+                            currentTerritorioFull ? (
+                                <div className="card shadow-sm border-0 animate__animated animate__fadeIn">
+                                    <div className="card-body p-4">
+                                        <div className="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-2">
+                                            <div>
+                                                <h4 className="fw-bold text-primary m-0">Territorio {currentTerritorioFull.numero}</h4>
+                                                <p className="text-muted mb-0 small">ID: {currentTerritorioFull.id}</p>
                                             </div>
-                                        ))}
+                                            <button className="btn btn-outline-danger btn-sm rounded-pill px-3" onClick={() => borrarTerritorio(currentTerritorioFull.id)}>
+                                                <i className="bi bi-trash3 me-1"></i> Eliminar Territorio
+                                            </button>
+                                        </div>
+
+                                        <div className="row mb-4 bg-body-tertiary p-3 rounded-3 g-3">
+                                            <div className="col-12 col-md-6">
+                                                <label className="form-label fw-semibold text-body-secondary small mb-1">Asignar a:</label>
+                                                <select
+                                                    className="form-select border-0 shadow-sm"
+                                                    value={currentTerritorioFull.asignadoA?.id || ""}
+                                                    onChange={(e) => editarAsignacion(currentTerritorioFull, e.target.value)}
+                                                >
+                                                    <option value="">-- Disponible (Sin asignar) --</option>
+                                                    {usuarios.map(u => (
+                                                        <option key={u.id} value={u.id}>{u.nombre} {u.apellido}</option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                            <div className="col-12 col-md-6">
+                                                {currentTerritorioFull.imagen && (
+                                                    <button type="button" className="btn btn-outline-secondary w-100 h-100 d-flex align-items-center justify-content-center border-0 shadow-sm bg-body p-3" disabled title="La visualización de mapas está temporalmente deshabilitada.">
+                                                        <i className="bi bi-map fs-4 me-2"></i> <span className="fw-semibold">Mapa en actualización</span>
+                                                    </button>
+                                                )}
+                                            </div>
+                                        </div>
+
+                                        <div className="d-flex justify-content-between align-items-center mb-3">
+                                            <h5 className="fw-bold m-0"><i className="bi bi-grid-3x3 text-body-secondary me-2"></i>Manzanas</h5>
+                                            <button className="btn btn-success btn-sm px-3 rounded-pill fw-semibold shadow-sm" onClick={() => agregarManzana(currentTerritorioFull.id)}>
+                                                <i className="bi bi-plus-lg me-1"></i> Nueva Manzana
+                                            </button>
+                                        </div>
+
+                                       {loadingManzanas ? (
+    <div className="text-center py-4">
+        <div className="spinner-border spinner-border-sm text-primary" role="status"></div>
+        <span className="ms-2 text-muted small">Cargando manzanas...</span>
+    </div>
+) : manzanas.length === 0 ? (
+    <div className="alert alert-light border text-center py-4 text-muted">
+        <i className="bi bi-building fs-1 d-block mb-2 text-body-secondary opacity-50"></i>
+        No hay manzanas creadas en este territorio.
+    </div>
+) : (
+    <div className="row g-3">
+        {manzanas.map(m => (
+            <div className="col-12 col-xl-6" key={m.id}>
+                <div className="card h-100 border bg-body rounded-3 shadow-sm position-relative">
+                    <div className="card-body">
+                        <div className="d-flex justify-content-between align-items-start mb-2">
+                            <h6 className="fw-bold text-primary m-0">{m.nombre}</h6>
+                            <button className="btn btn-link text-danger p-0" onClick={() => borrarManzana(m.id)}>
+                                <i className="bi bi-x-circle-fill fs-5"></i>
+                            </button>
+                        </div>
+                        <div className="text-muted small lh-sm mb-3">
+                            <div><span className="fw-semibold">Calles:</span> {m.calleNorte}, {m.calleSur}, {m.calleEste}, {m.calleOeste}</div>
+                        </div>
+                        <button
+                            className="btn btn-primary btn-sm w-100 fw-semibold"
+                            onClick={() => setManzanaSeleccionada(m)}
+                        >
+                            Gestionar Edificios ({m.cantidadEdificios ?? m.edificios?.length ?? 0})
+                        </button>
+                    </div>
+                </div>
+            </div>
+        ))}
+    </div>
+)}
                                     </div>
-                                )}
-                            </div>
-                        </div>
-                    ) : (
-                        <div className="card shadow-sm border-0 h-100 bg-body-tertiary d-flex align-items-center justify-content-center py-5">
-                            <div className="text-center text-muted">
-                                <i className="bi bi-map fs-1 mb-3 d-block opacity-50"></i>
-                                <h5>Selecciona un territorio</h5>
-                            </div>
-                        </div>
-                    )}
+                                </div>
+                            ) : (
+                                <div className="card shadow-sm border-0 h-100 bg-body-tertiary d-flex align-items-center justify-content-center py-5">
+                                    <div className="text-center text-muted">
+                                        <i className="bi bi-map fs-1 mb-3 d-block opacity-50"></i>
+                                        <h5>Selecciona un territorio</h5>
+                                    </div>
+                                </div>
+                            )}
                 </div>
             </div>
         </div>

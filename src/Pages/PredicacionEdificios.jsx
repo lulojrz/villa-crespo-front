@@ -20,8 +20,27 @@ const PredicacionEdificios = () => {
     const [busqueda, setBusqueda] = useState('');
     const [filtroEstado, setFiltroEstado] = useState('todos'); // todos | pendiente | tocado | no_tocar
     const [actualizandoDptoId, setActualizandoDptoId] = useState(null);
+    const [manzanas, setManzanas] = useState([]);
+    const [loadingManzanas, setLoadingManzanas] = useState(false);
 
     const yaCargoRef = useRef(false);
+    const cargarManzanas = useCallback(async (territorioId) => {
+        if (!territorioId) {
+            setManzanas([]);
+            return;
+        }
+        setLoadingManzanas(true);
+        try {
+            const res = await authFetch(`${api}/api/manzanas/territorio/${territorioId}`);
+            const data = await res.json();
+            setManzanas(Array.isArray(data) ? data : []);
+        } catch (error) {
+            console.error('Error cargando manzanas:', error);
+            setManzanas([]);
+        } finally {
+            setLoadingManzanas(false);
+        }
+    }, [api, authFetch]);
 
     const Toast = useMemo(() => Swal.mixin({
         toast: true,
@@ -50,11 +69,12 @@ const PredicacionEdificios = () => {
         () => listaTerritorios.find(t => t.id === territorioSelId) || null,
         [listaTerritorios, territorioSelId]
     );
-
     const manzanaActual = useMemo(
-        () => territorioActual?.manzanas?.find(m => m.id === manzanaSelId) || null,
-        [territorioActual, manzanaSelId]
+        () => manzanas.find(m => m.id === manzanaSelId) || null,
+        [manzanas, manzanaSelId]
     );
+
+
 
     const edificioActual = useMemo(
         () => manzanaActual?.edificios?.find(e => e.id === edificioSelId) || null,
@@ -145,9 +165,9 @@ const PredicacionEdificios = () => {
         setTerritorioSelId(null);
         setManzanaSelId(null);
         setEdificioSelId(null);
+        setManzanas([]);
         setBusqueda('');
     };
-
     const irAManzanas = () => {
         setManzanaSelId(null);
         setEdificioSelId(null);
@@ -169,15 +189,14 @@ const PredicacionEdificios = () => {
     }, [listaTerritorios, busqueda]);
 
     const manzanasFiltradas = useMemo(() => {
-        const lista = territorioActual?.manzanas || [];
         const q = busqueda.trim().toLowerCase();
-        if (!q) return lista;
-        return lista.filter(m =>
+        if (!q) return manzanas;
+        return manzanas.filter(m =>
             `${m.nombre} ${m.calleNorte} ${m.calleSur} ${m.calleEste} ${m.calleOeste}`
                 .toLowerCase()
                 .includes(q)
         );
-    }, [territorioActual, busqueda]);
+    }, [manzanas, busqueda]);
 
     const edificiosFiltrados = useMemo(() => {
         const lista = manzanaActual?.edificios || [];
@@ -282,8 +301,8 @@ const PredicacionEdificios = () => {
                                         !territorioActual
                                             ? 'Buscar territorio por número...'
                                             : !manzanaActual
-                                            ? 'Buscar manzana o calle...'
-                                            : 'Buscar edificio por dirección...'
+                                                ? 'Buscar manzana o calle...'
+                                                : 'Buscar edificio por dirección...'
                                     }
                                     value={busqueda}
                                     onChange={(e) => setBusqueda(e.target.value)}
@@ -312,7 +331,10 @@ const PredicacionEdificios = () => {
                                                     style={{ cursor: 'pointer' }}
                                                     onClick={() => {
                                                         setTerritorioSelId(t.id);
+                                                        setManzanaSelId(null);
+                                                        setEdificioSelId(null);
                                                         setBusqueda('');
+                                                        cargarManzanas(t.id);
                                                     }}
                                                 >
                                                     <div className="card-body p-3">
@@ -356,16 +378,18 @@ const PredicacionEdificios = () => {
                                 </button>
 
                                 <div className="row g-2 g-md-3">
-                                    {manzanasFiltradas.length === 0 ? (
-                                        <div className="col-12">
-                                            <div className="alert alert-light border text-center text-muted py-4">
-                                                No hay manzanas en este territorio.
-                                            </div>
+                                    {loadingManzanas ? (
+                                        <div className="text-center py-4">
+                                            <div className="spinner-border spinner-border-sm text-primary" role="status"></div>
+                                            <span className="ms-2 text-muted small">Cargando manzanas...</span>
+                                        </div>
+                                    ) : manzanasFiltradas.length === 0 ? (
+                                        <div className="alert alert-light border text-center text-muted py-4">
+                                            No hay manzanas en este territorio.
                                         </div>
                                     ) : (
-                                        manzanasFiltradas.map(m => {
-                                            const stats = calcularStatsEdificios(m.edificios || []);
-                                            return (
+                                        <div className="row g-2 g-md-3">
+                                            {manzanasFiltradas.map(m => (
                                                 <div key={m.id} className="col-12 col-md-6">
                                                     <div
                                                         className="card h-100 shadow-sm border-0 rounded-3"
@@ -379,33 +403,20 @@ const PredicacionEdificios = () => {
                                                             <div className="d-flex justify-content-between align-items-start gap-2 mb-1">
                                                                 <h5 className="fw-bold text-primary mb-0 h6">{m.nombre}</h5>
                                                                 <span className="badge bg-success-subtle text-success-emphasis text-nowrap">
-                                                                    {m.edificios?.length || 0} edificios
+                                                                    {m.cantidadEdificios ?? m.edificios?.length ?? 0} edificios
                                                                 </span>
                                                             </div>
-                                                            <p className="small text-muted mb-2 text-break">
+                                                            <p className="small text-muted mb-0 text-break">
                                                                 <i className="bi bi-signpost-2 me-1"></i>
                                                                 {[m.calleNorte, m.calleSur, m.calleEste, m.calleOeste]
                                                                     .filter(Boolean)
                                                                     .join(' · ') || 'Calles no especificadas'}
                                                             </p>
-                                                            {stats.total > 0 && (
-                                                                <>
-                                                                    <div className="progress mb-1" style={{ height: '6px' }}>
-                                                                        <div
-                                                                            className="progress-bar bg-primary"
-                                                                            style={{ width: `${stats.porcentaje}%` }}
-                                                                        ></div>
-                                                                    </div>
-                                                                    <div className="small text-muted">
-                                                                        {stats.visitados}/{stats.total - stats.noTocar} timbres visitados ({stats.porcentaje}%)
-                                                                    </div>
-                                                                </>
-                                                            )}
                                                         </div>
                                                     </div>
                                                 </div>
-                                            );
-                                        })
+                                            ))}
+                                        </div>
                                     )}
                                 </div>
                             </>
