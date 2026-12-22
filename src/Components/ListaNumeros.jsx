@@ -19,7 +19,7 @@ const ListaNumeros = () => {
         setFiltroEdificio,
         filtroReservado,
         setFiltroReservado,
-       
+       cargarProductos,
         reiniciarContesta,
         filtroFechaDesde,
         setFiltroFechaDesde,
@@ -51,7 +51,11 @@ const ListaNumeros = () => {
         };
         fetchUsuarios();
     }, [authFetch]);
-
+useEffect(() => {
+        if (cargarProductos) {
+            cargarProductos();
+        }
+    }, [cargarProductos]);
 
 
     const numeroSeleccionado = numeros.find((num) => num.id === seleccionado);
@@ -70,6 +74,8 @@ const ListaNumeros = () => {
     const indiceUltimoItem = paginaActual * itemsPorPagina;
     const indicePrimerItem = indiceUltimoItem - itemsPorPagina;
     const itemsActuales = productosFiltrados ? productosFiltrados.slice(indicePrimerItem, indiceUltimoItem) : [];
+
+
 
     const handleReiniciarContesta = async () => {
         const result = await Swal.fire({
