@@ -7,6 +7,7 @@ const ListaNumeros = () => {
     const {
         numeros,
         eliminarNumero,
+        authFetch,
         seleccionado,
         setSeleccionado,
         productosFiltrados,
@@ -38,20 +39,18 @@ const ListaNumeros = () => {
         setPaginaActual(1);
     }, [busqueda, filtroTerritorio, filtroEdificio, filtroReservado, filtroFechaDesde, filtroFechaHasta]);
 
-    useEffect(() => {
+   useEffect(() => {
         const fetchUsuarios = async () => {
             try {
-                const response = await fetch(`${import.meta.env.VITE_API_URL}/usuarios`, {
-                    credentials: 'include'
-                });
-                if (response.ok) {
-                    const data = await response.json();
-                    setUsuariosLista(data);
-                }
-            } catch (error) {}
+                const response = await authFetch(`${import.meta.env.VITE_API_URL}/usuarios`);
+                const data = await response.json();
+                setUsuariosLista(Array.isArray(data) ? data : []);
+            } catch (error) {
+                console.error("Error al cargar usuarios:", error);
+            }
         };
         fetchUsuarios();
-    }, []);
+    }, [authFetch]);
 
 
 
