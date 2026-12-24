@@ -124,32 +124,7 @@ const BuscadorGlobal = () => {
             });
         });
 
-        // 2. Buscar en Números Telefónicos (si están disponibles)
-        if (numeros && numeros.length > 0) {
-            numeros.forEach(num => {
-                const textoNum = `${num.direccion || ''} ${num.numero || ''} ${num.nombre || ''} territorio ${num.territorio || ''}`;
-                if (matchAllTerms(textoNum)) {
-                    resTelefonos.push({
-                        tipo: 'telefono',
-                        id: `tel-${num.id}`,
-                        titulo: num.direccion || num.numero,
-                        subtitulo: `Tel: ${num.numero} ${num.nombre ? `(${num.nombre})` : ''} • Territorio #${num.territorio || '?'}`,
-                        detalles: num.contesta ? '✅ Atendió / Contactado' : '⏳ Pendiente / No contesta',
-                        numero: num,
-                        accion: () => {
-                            cerrarBuscador();
-                            navigate('/', { 
-                                state: { 
-                                    activeTab: 'llamar', 
-                                    numeroId: num.id, 
-                                    timestamp: Date.now() 
-                                } 
-                            });
-                        }
-                    });
-                }
-            });
-        }
+      
 
         return {
             todos: [...resEdificios,  ...resTerritorios, ...resTelefonos.slice(0, 10)],

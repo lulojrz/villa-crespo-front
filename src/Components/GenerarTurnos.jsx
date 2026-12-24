@@ -66,27 +66,68 @@ const GenerarTurnos = ({ onTurnosGenerados, onIrAPlantillas }) => {
         return nombre.charAt(0).toUpperCase() + nombre.slice(1);
     }, [mesSeleccionado]);
 
-    const cargarTurnosMes = useCallback(async () => {
-        const solicitudId = ++solicitudMesRef.current;
-        const resultados = await Promise.all(semanasDelMes.map(async (lunes) => {
-            try {
-                const response = await authFetch(`${api}/api/turnos/semana?fecha=${lunes}`);
-                const data = await response.json();
-                if (!Array.isArray(data)) {
-                    throw new Error(`La respuesta de turnos para la semana del ${formatearFecha(lunes)} no es válida.`);
-                }
-                return [lunes, { turnos: data, error: null }];
-            } catch (error) {
-                console.error(`Error al cargar turnos de la semana ${lunes}:`, error);
-                return [lunes, { turnos: [], error: error.message || 'Error de conexión al cargar la semana.' }];
+   const sumarDias = (fechaStr, dias) => {
+    const [y, m, d] = fechaStr.split('-').map(Number);
+    const fecha = new Date(y, m - 1, d + dias);
+    const anio = fecha.getFullYear();
+    const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+    const dia = String(fecha.getDate()).padStart(2, '0');
+    return `${anio}-${mes}-${dia}`;
+};
+
+const obtenerLunes = (fechaStr) => {
+    const [y, m, d] = fechaStr.split('-').map(Number);
+    const fecha = new Date(y, m - 1, d);
+    const diaSemana = fecha.getDay(); // 0 = domingo, 1 = lunes...
+    const diff = diaSemana === 0 ? -6 : 1 - diaSemana;
+    fecha.setDate(fecha.getDate() + diff);
+    const anio = fecha.getFullYear();
+    const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+    const dia = String(fecha.getDate()).padStart(2, '0');
+    return `${anio}-${mes}-${dia}`;
+};
+
+const cargarTurnosMes = useCallback(async () => {
+    if (!semanasDelMes || semanasDelMes.length === 0) return;
+
+    const solicitudId = ++solicitudMesRef.current;
+    const desde = semanasDelMes[0];
+    const hasta = sumarDias(semanasDelMes[semanasDelMes.length - 1], 6);
+
+    const agrupado = Object.fromEntries(
+        semanasDelMes.map(lunes => [lunes, { turnos: [], error: null }])
+    );
+
+    try {
+        const response = await authFetch(`${api}/api/turnos/rango?desde=${desde}&hasta=${hasta}`);
+        const data = await response.json();
+        if (!Array.isArray(data)) {
+            throw new Error('La respuesta de turnos del mes no es válida.');
+        }
+
+        data.forEach(turno => {
+            const fechaTurno = String(turno.fecha).split('T')[0];
+            const lunes = obtenerLunes(fechaTurno);
+            if (agrupado[lunes]) {
+                agrupado[lunes].turnos.push(turno);
             }
-        }));
+        });
 
         if (solicitudId !== solicitudMesRef.current) return;
-        setTurnosPorSemana(Object.fromEntries(resultados));
-        setCargandoMes(false);
-    }, [api, authFetch, semanasDelMes]);
-
+        setTurnosPorSemana(agrupado);
+    } catch (error) {
+        console.error('Error al cargar turnos del mes:', error);
+        if (solicitudId !== solicitudMesRef.current) return;
+        const conError = Object.fromEntries(
+            semanasDelMes.map(lunes => [lunes, { turnos: [], error: error.message || 'Error de conexión.' }])
+        );
+        setTurnosPorSemana(conError);
+    } finally {
+        if (solicitudId === solicitudMesRef.current) {
+            setCargandoMes(false);
+        }
+    }
+}, [api, authFetch, semanasDelMes]);
     useEffect(() => {
         cargarTurnosMes();
         return () => {
