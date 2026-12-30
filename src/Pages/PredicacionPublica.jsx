@@ -92,17 +92,15 @@ const PredicacionPublica = () => {
     const solicitudActual = ++solicitudMesRef.current;
     try {
         const semanas = obtenerSemanasDelMes(mesSeleccionado);
-        const inicio = semanas[0]; // primer lunes visible en la grilla
+        const desde = semanas[0]; // primer lunes visible en la grilla
 
         const [anioFin, mesFin, diaFin] = semanas[semanas.length - 1].split('-').map(Number);
         const ultimoDomingo = new Date(anioFin, mesFin - 1, diaFin + 6);
-        const fin = formatearFecha(ultimoDomingo); // último domingo visible
+        const hasta = formatearFecha(ultimoDomingo); // último domingo visible
 
-        // Ajusta los nombres de los query params (inicio/fin o desde/hasta)
-        // a los que espera tu @GetMapping("/rango") en Spring Boot
-        const res = await authFetch(`${API}/api/turnos/rango?inicio=${inicio}&fin=${fin}`);
+        const res = await authFetch(`${API}/api/turnos/rango?desde=${desde}&hasta=${hasta}`);
         if (!res.ok) {
-            throw new Error(`Error ${res.status} al obtener turnos del rango ${inicio} - ${fin}`);
+            throw new Error(`Error ${res.status} al obtener turnos del rango ${desde} - ${hasta}`);
         }
         const data = await res.json();
         if (!Array.isArray(data)) {
