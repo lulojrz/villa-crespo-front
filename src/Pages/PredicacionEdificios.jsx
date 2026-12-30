@@ -23,22 +23,20 @@ const PredicacionEdificios = () => {
     const { user } = useContext(AuthContext);
 
     const esConductor = useMemo(() => {
-        const raw =
-            user?.conductor ??
-            user?.esConductor ??
-            (() => {
-                try {
-                    const u =
-                        JSON.parse(localStorage.getItem('usuario') || 'null') ||
-                        JSON.parse(localStorage.getItem('user') || 'null');
-                    return u?.conductor ?? u?.esConductor;
-                } catch {
-                    return false;
-                }
-            })();
+    const raw =
+        user?.conductor ??
+        user?.esConductor ??
+        (() => {
+            try {
+                const u = JSON.parse(localStorage.getItem('userData') || 'null');
+                return u?.conductor ?? u?.esConductor;
+            } catch {
+                return false;
+            }
+        })();
 
-        return raw === true || raw === 'true' || raw === 1;
-    }, [user]);
+    return raw === true || raw === 'true' || raw === 1;
+}, [user]);
 
     const api = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
