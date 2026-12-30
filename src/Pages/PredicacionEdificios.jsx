@@ -16,8 +16,19 @@ const PredicacionEdificios = () => {
         territorios,
         loadingTerritorios,
         cargarTerritorios,
-        authFetch
+        authFetch,
+
     } = useContext(NumerosContext);
+    const { user } = useContext(AuthContext);
+    const esConductor = useMemo(() => {
+        if (user?.conductor === true) return true;
+        try {
+            const stored = JSON.parse(localStorage.getItem('usuario') || 'null');
+            return stored?.conductor === true;
+        } catch {
+            return false;
+        }
+    }, [user]);
 
     const api = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
@@ -224,6 +235,75 @@ const PredicacionEdificios = () => {
             Toast.fire({ icon: 'error', title: 'No se pudo actualizar el timbre' });
         } finally {
             setActualizandoDptoId(null);
+        }
+    };
+    const toggleCompletadoTerritorio = async (e, territorio) => {
+        e.stopPropagation(); // Evita entrar al territorio al tocar el botón
+        if (!esConductor) return;
+
+        const nuevoEstado = !territorio.completado;
+        const updated = { ...territorio, completado: nuevoEstado };
+
+        setActualizandoTerritorioId(territorio.id);
+        try {
+            const res = await authFetch(`${api}/api/territorios/editar/${territorio.id}`, {
+                method: 'PUT',
+                body: JSON.stringify(updated)
+            });
+            if (!res.ok) throw new Error('Error al actualizar territorio');
+
+            // Refresca la lista del contexto para que se vea reflejado al volver
+            await cargarTerritorios(true);
+
+            Toast.fire({
+                icon: 'success',
+                title: nuevoEstado
+                    ? `Territorio ${territorio.numero} completado`
+                    : `Territorio ${territorio.numero} marcado como pendiente`
+            });
+        } catch (err) {
+            console.error(err);
+            Toast.fire({ icon: 'error', title: 'No se pudo actualizar el territorio' });
+        } finally {
+            setActualizandoTerritorioId(null);
+        }
+    };
+
+    const toggleCompletadaManzana = async (e, manzana) => {
+        e.stopPropagation(); // Evita entrar a la manzana al tocar el botón
+        if (!esConductor || !territorioActual) return;
+
+        const nuevoEstado = !manzana.completada;
+        const updated = {
+            ...manzana,
+            completada: nuevoEstado,
+            territorio: { id: territorioActual.id }
+        };
+
+        setActualizandoManzanaId(manzana.id);
+        try {
+            const res = await authFetch(`${api}/api/manzanas/editar/${manzana.id}`, {
+                method: 'PUT',
+                body: JSON.stringify(updated)
+            });
+            if (!res.ok) throw new Error('Error al actualizar manzana');
+
+            // Actualización local en memoria: 0 requests extra
+            setManzanas(prev =>
+                prev.map(m => (m.id === manzana.id ? { ...m, completada: nuevoEstado } : m))
+            );
+
+            Toast.fire({
+                icon: 'success',
+                title: nuevoEstado
+                    ? `${manzana.nombre} completada`
+                    : `${manzana.nombre} marcada como pendiente`
+            });
+        } catch (err) {
+            console.error(err);
+            Toast.fire({ icon: 'error', title: 'No se pudo actualizar la manzana' });
+        } finally {
+            setActualizandoManzanaId(null);
         }
     };
 
@@ -437,14 +517,41 @@ const PredicacionEdificios = () => {
                                                 }}
                                             >
                                                 <div className="card-body p-3">
-                                                    <div className="d-flex justify-content-between align-items-center mb-1">
-                                                        <h5 className="fw-bold text-success mb-0 h6 h5-md">
-                                                            Territorio {t.numero}
-                                                        </h5>
+                                                    <div className="d-flex justify-content-between align-items-center mb-1 gap-2">
+                                                        <div className="d-flex align-items-center gap-2 flex-wrap">
+                                                            <h5 className="fw-bold text-success mb-0 h6 h5-md">
+                                                                Territorio {t.numero}
+                                                            </h5>
+                                                            {t.completado && (
+                                                                <span className="badge bg-success-subtle text-success-emphasis rounded-pill">
+                                                                    <i className="bi bi-check-circle-fill me-1"></i>Completado
+                                                                </span>
+                                                            )}
+                                                        </div>
                                                         <i className="bi bi-chevron-right text-muted"></i>
                                                     </div>
-                                                    <div className="small text-muted">
-                                                        {t.manzanas?.length ?? 0} manzanas
+                                                    <div className="d-flex justify-content-between align-items-center mt-2">
+                                                        <div className="small text-muted">
+                                                            {t.manzanas?.length ?? 0} manzanas
+                                                        </div>
+                                                        {esConductor && (
+                                                            <button
+                                                                type="button"
+                                                                className={`btn btn-sm rounded-pill py-0 px-2 fw-semibold ${t.completado ? 'btn-success' : 'btn-outline-success'
+                                                                    }`}
+                                                                disabled={actualizandoTerritorioId === t.id}
+                                                                onClick={(e) => toggleCompletadoTerritorio(e, t)}
+                                                            >
+                                                                {actualizandoTerritorioId === t.id ? (
+                                                                    <span className="spinner-border spinner-border-sm"></span>
+                                                                ) : (
+                                                                    <>
+                                                                        <i className={`bi ${t.completado ? 'bi-check-circle-fill' : 'bi-circle'} me-1`}></i>
+                                                                        {t.completado ? 'Listo' : 'Completar'}
+                                                                    </>
+                                                                )}
+                                                            </button>
+                                                        )}
                                                     </div>
                                                 </div>
                                             </div>
@@ -487,17 +594,44 @@ const PredicacionEdificios = () => {
                                                 >
                                                     <div className="card-body p-3">
                                                         <div className="d-flex justify-content-between align-items-start gap-2 mb-1">
-                                                            <h5 className="fw-bold text-primary mb-0 h6">{m.nombre}</h5>
+                                                            <div className="d-flex align-items-center gap-2 flex-wrap">
+                                                                <h5 className="fw-bold text-primary mb-0 h6">{m.nombre}</h5>
+                                                                {m.completada && (
+                                                                    <span className="badge bg-success-subtle text-success-emphasis rounded-pill">
+                                                                        <i className="bi bi-check-circle-fill me-1"></i>Completada
+                                                                    </span>
+                                                                )}
+                                                            </div>
                                                             <span className="badge bg-success-subtle text-success-emphasis text-nowrap">
                                                                 {m.cantidadEdificios ?? m.edificios?.length ?? 0} edificios
                                                             </span>
                                                         </div>
-                                                        <p className="small text-muted mb-0 text-break">
-                                                            <i className="bi bi-signpost-2 me-1"></i>
-                                                            {[m.calleNorte, m.calleSur, m.calleEste, m.calleOeste]
-                                                                .filter(Boolean)
-                                                                .join(' · ') || 'Calles no especificadas'}
-                                                        </p>
+                                                        <div className="d-flex justify-content-between align-items-end gap-2 mt-2">
+                                                            <p className="small text-muted mb-0 text-break">
+                                                                <i className="bi bi-signpost-2 me-1"></i>
+                                                                {[m.calleNorte, m.calleSur, m.calleEste, m.calleOeste]
+                                                                    .filter(Boolean)
+                                                                    .join(' · ') || 'Calles no especificadas'}
+                                                            </p>
+                                                            {esConductor && (
+                                                                <button
+                                                                    type="button"
+                                                                    className={`btn btn-sm rounded-pill py-0 px-2 fw-semibold text-nowrap ${m.completada ? 'btn-success' : 'btn-outline-success'
+                                                                        }`}
+                                                                    disabled={actualizandoManzanaId === m.id}
+                                                                    onClick={(e) => toggleCompletadaManzana(e, m)}
+                                                                >
+                                                                    {actualizandoManzanaId === m.id ? (
+                                                                        <span className="spinner-border spinner-border-sm"></span>
+                                                                    ) : (
+                                                                        <>
+                                                                            <i className={`bi ${m.completada ? 'bi-check-circle-fill' : 'bi-circle'} me-1`}></i>
+                                                                            {m.completada ? 'Lista' : 'Completar'}
+                                                                        </>
+                                                                    )}
+                                                                </button>
+                                                            )}
+                                                        </div>
                                                     </div>
                                                 </div>
                                             </div>
@@ -726,9 +860,8 @@ const PredicacionEdificios = () => {
                                                     key={op.valor}
                                                     type="button"
                                                     onClick={() => setEstadoForm(op.valor)}
-                                                    className={`btn d-flex align-items-center justify-content-between rounded-3 px-3 py-2 fw-semibold ${
-                                                        activo ? op.clase.replace('btn-outline-', 'btn-') : op.clase
-                                                    }`}
+                                                    className={`btn d-flex align-items-center justify-content-between rounded-3 px-3 py-2 fw-semibold ${activo ? op.clase.replace('btn-outline-', 'btn-') : op.clase
+                                                        }`}
                                                 >
                                                     <span>
                                                         <i className={`bi ${op.icono} me-2`}></i>

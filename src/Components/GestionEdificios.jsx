@@ -234,6 +234,7 @@ const GestionEdificios = () => {
             }
         }
     };
+  
 
     const cargarEdificios = useCallback(async (manzanaId) => {
         if (!manzanaId) {
@@ -286,6 +287,7 @@ const GestionEdificios = () => {
                     <option value="Edificio">Edificio (con departamentos)</option>
                     <option value="Casa">Casa (Única)</option>
                     <option value="Negocio">Negocio / Local</option>
+                     <option value="No Tocar">No Tocar</option>
                     <option value="Telefónica">Solo Telefónica</option>
                 </select>
                 <input id="swal-pisos" type="number" class="swal2-input" placeholder="Cantidad de Pisos (Ej: 10)">
