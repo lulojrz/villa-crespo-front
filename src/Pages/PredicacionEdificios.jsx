@@ -20,12 +20,12 @@ const PredicacionEdificios = () => {
         authFetch
     } = useContext(NumerosContext);
 
-    const { user } = useContext(AuthContext);
+    const { currentUser } = useContext(AuthContext);
 
     const esConductor = useMemo(() => {
     const raw =
-        user?.conductor ??
-        user?.esConductor ??
+        currentUser?.conductor ??
+        currentUser?.esConductor ??
         (() => {
             try {
                 const u = JSON.parse(localStorage.getItem('userData') || 'null');
@@ -36,7 +36,7 @@ const PredicacionEdificios = () => {
         })();
 
     return raw === true || raw === 'true' || raw === 1;
-}, [user]);
+}, [currentUser ]);
 
     const api = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 

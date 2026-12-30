@@ -34,6 +34,12 @@ const construirUserData = (data) => {
         ? (data.asignacion.nombre || '')
         : (data.asignacion ?? '');
 
+    const rawConductor =
+        data.conductor ??
+        data.esConductor ??
+        data.user?.conductor ??
+        false;
+
     return {
         id: data.id ?? null,
         usuario: data.usuario ?? '',
@@ -42,7 +48,8 @@ const construirUserData = (data) => {
         privilegio: normalizarRol(rawPrivilegio),
         asignacion: normalizarAsignacion(rawAsignacion),
         grupoServicio: data.grupoServicio ?? data.grupo_servicio ?? data.grupo ?? '',
-        habilitacionPublica: data.habilitacionPublica === true || data.habilitacionPublica === 'true'
+        habilitacionPublica: data.habilitacionPublica === true || data.habilitacionPublica === 'true',
+        conductor: rawConductor === true || rawConductor === 'true' || rawConductor === 1
     };
 };
 
@@ -138,7 +145,6 @@ export const AuthProvider = ({ children }) => {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 15000);
 
-        // Extrae un mensaje legible ya sea texto plano o JSON de Spring Boot
         const obtenerMensajeError = async (response) => {
             try {
                 const contentType = response.headers.get('content-type') || '';
@@ -245,18 +251,10 @@ export const AuthProvider = ({ children }) => {
             }
 
             const cleanToken = String(tokenRecibido).replace(/^Bearer\s+/i, '').trim();
-            const userData = {
-                ...construirUserData({
-                    ...responseData,
-                    usuario: responseData.usuario || cleanUser
-                }),
-                conductor: Boolean(
-                    responseData?.conductor ??
-                    responseData?.esConductor ??
-                    responseData?.user?.conductor ??
-                    false
-                )
-            };
+            const userData = construirUserData({
+                ...responseData,
+                usuario: responseData.usuario || cleanUser
+            });
 
             setErrors({});
             setIsAuth(true);
