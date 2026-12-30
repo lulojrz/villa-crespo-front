@@ -135,7 +135,7 @@ const cargarTurnosMes = useCallback(async () => {
         };
     }, [cargarTurnosMes]);
 
-    useEffect(() => {
+   useEffect(() => {
         let activo = true;
         const consultarPlantillas = async () => {
             try {

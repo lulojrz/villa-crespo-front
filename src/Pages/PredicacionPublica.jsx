@@ -88,30 +88,38 @@ const PredicacionPublica = () => {
     const hermanosCargadosRef = useRef(false);
 
     /* carga las semanas que cubren el mes visible */
-    const fetchTurnos = useCallback(async () => {
-        const solicitudActual = ++solicitudMesRef.current;
-        try {
-            const semanas = obtenerSemanasDelMes(mesSeleccionado);
-            const resultados = await Promise.all(semanas.map(async (lunes) => {
-                const res = await authFetch(`${API}/api/turnos/rango`);
-                const data = await res.json();
-                if (!Array.isArray(data)) {
-                    throw new Error(`La respuesta de turnos para la semana ${lunes} no es válida.`);
-                }
-                return data;
-            }));
+   const fetchTurnos = useCallback(async () => {
+    const solicitudActual = ++solicitudMesRef.current;
+    try {
+        const semanas = obtenerSemanasDelMes(mesSeleccionado);
+        const inicio = semanas[0]; // primer lunes visible en la grilla
 
-            if (solicitudActual !== solicitudMesRef.current) return;
-            const turnosUnicos = new Map(resultados.flat().map(turno => [turno.id, turno]));
-            setErrorTurnos(false);
-            setTurnos([...turnosUnicos.values()]);
-        } catch (err) {
-            console.error("Error al cargar turnos del mes:", err);
-            if (solicitudActual === solicitudMesRef.current) setErrorTurnos(true);
-        } finally {
-            if (solicitudActual === solicitudMesRef.current) setLoading(false);
+        const [anioFin, mesFin, diaFin] = semanas[semanas.length - 1].split('-').map(Number);
+        const ultimoDomingo = new Date(anioFin, mesFin - 1, diaFin + 6);
+        const fin = formatearFecha(ultimoDomingo); // último domingo visible
+
+        // Ajusta los nombres de los query params (inicio/fin o desde/hasta)
+        // a los que espera tu @GetMapping("/rango") en Spring Boot
+        const res = await authFetch(`${API}/api/turnos/rango?inicio=${inicio}&fin=${fin}`);
+        if (!res.ok) {
+            throw new Error(`Error ${res.status} al obtener turnos del rango ${inicio} - ${fin}`);
         }
-    }, [mesSeleccionado, authFetch]);
+        const data = await res.json();
+        if (!Array.isArray(data)) {
+            throw new Error('La respuesta de turnos no es válida.');
+        }
+
+        if (solicitudActual !== solicitudMesRef.current) return;
+        const turnosUnicos = new Map(data.map(turno => [turno.id, turno]));
+        setErrorTurnos(false);
+        setTurnos([...turnosUnicos.values()]);
+    } catch (err) {
+        console.error("Error al cargar turnos del mes:", err);
+        if (solicitudActual === solicitudMesRef.current) setErrorTurnos(true);
+    } finally {
+        if (solicitudActual === solicitudMesRef.current) setLoading(false);
+    }
+}, [mesSeleccionado, authFetch]);
 
     useEffect(() => {
         let activo = true;
