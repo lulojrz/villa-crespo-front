@@ -371,57 +371,74 @@ const GestionEdificios = () => {
         }
     };
 
-    const agregarDptoManual = async (edificioId) => {
-        const { value: formValues } = await Swal.fire({
-            title: 'Agregar Timbre Manual',
-            html: `
-                <input id="swal-p" class="swal2-input" placeholder="Piso (Ej: PB, 1, Local)">
-                <input id="swal-l" class="swal2-input" placeholder="Letra/Nombre (Ej: Portería)">
-            `,
-            focusConfirm: false,
-            showCancelButton: true,
-            confirmButtonText: 'Agregar',
-            preConfirm: () => {
-                return {
-                    piso: document.getElementById('swal-p').value,
-                    letra: document.getElementById('swal-l').value,
-                    estado: "No visitado",
-                    tocar: true,
-                    edificio: { id: edificioId }
-                };
-            }
-        });
-        if (formValues && formValues.piso) {
-            try {
-                await authFetch(`${api}/departamentos/agregar`, {
-                    method: 'POST',
-                    body: JSON.stringify(formValues)
-                });
-                if (edificioSeleccionado?.id) {
-                    await cargarDetalleEdificio(edificioSeleccionado.id);
-                }
-            } catch (e) {
-                console.error(e);
-                Toast.fire({ icon: 'error', title: 'No se pudo agregar el timbre' });
-            }
+   const agregarDptoManual = async (edificioId) => {
+    const { value: formValues } = await Swal.fire({
+        title: 'Agregar Timbre Manual',
+        html: `
+            <input id="swal-p" class="swal2-input" placeholder="Piso (Ej: PB, 1, Local)">
+            <input id="swal-l" class="swal2-input" placeholder="Letra/Nombre (Ej: Portería)">
+        `,
+        focusConfirm: false,
+        showCancelButton: true,
+        confirmButtonText: 'Agregar',
+        preConfirm: () => {
+            return {
+                piso: document.getElementById('swal-p').value.trim(),
+                letra: document.getElementById('swal-l').value.trim(),
+                estado: "No visitado",
+                tocar: true,
+                edificio: { id: edificioId }
+            };
         }
-    };
+    });
+    if (formValues && formValues.piso) {
+        try {
+            const res = await authFetch(`${api}/departamentos/agregar`, {
+                method: 'POST',
+                body: JSON.stringify(formValues)
+            });
+            if (!res.ok) throw new Error('Error al guardar el timbre');
+            const nuevoDpto = await res.json();
 
-    const borrarDpto = async (id) => {
-        if (window.confirm("¿Borrar este timbre?")) {
-            try {
-                await authFetch(`${api}/departamentos/borrar/${id}`, {
-                    method: 'DELETE'
-                });
-                if (edificioSeleccionado?.id) {
-                    await cargarDetalleEdificio(edificioSeleccionado.id);
-                }
-            } catch (e) {
-                console.error(e);
-                Toast.fire({ icon: 'error', title: 'No se pudo borrar el timbre' });
-            }
+            // Actualización local: 0 requests extra al servidor
+            setEdificioDetalle(prev => {
+                if (!prev || prev.id !== edificioId) return prev;
+                return {
+                    ...prev,
+                    departamentos: [...(prev.departamentos || []), nuevoDpto]
+                };
+            });
+            Toast.fire({ icon: 'success', title: 'Timbre agregado' });
+        } catch (e) {
+            console.error(e);
+            Toast.fire({ icon: 'error', title: 'No se pudo agregar el timbre' });
         }
-    };
+    }
+};
+
+const borrarDpto = async (id) => {
+    if (window.confirm("¿Borrar este timbre?")) {
+        try {
+            const res = await authFetch(`${api}/departamentos/borrar/${id}`, {
+                method: 'DELETE'
+            });
+            if (!res.ok) throw new Error('Error al borrar el timbre');
+
+            // Actualización local: 0 requests extra al servidor
+            setEdificioDetalle(prev => {
+                if (!prev) return prev;
+                return {
+                    ...prev,
+                    departamentos: (prev.departamentos || []).filter(d => d.id !== id)
+                };
+            });
+            Toast.fire({ icon: 'success', title: 'Timbre borrado' });
+        } catch (e) {
+            console.error(e);
+            Toast.fire({ icon: 'error', title: 'No se pudo borrar el timbre' });
+        }
+    }
+};
 
     if (loading) return <div className="text-center mt-5"><div className="spinner-border text-primary" role="status"></div></div>;
 

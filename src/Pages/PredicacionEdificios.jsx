@@ -3,6 +3,14 @@ import Swal from 'sweetalert2';
 import Header from '../Components/Header';
 import { NumerosContext } from '../context/NumerosContext';
 
+const ESTADOS_DPTO = [
+    { valor: 'No visitado', label: 'No visitado', icono: 'bi-circle', clase: 'btn-outline-secondary' },
+    { valor: 'Contesta', label: 'Contesta / Visitado', icono: 'bi-check-circle-fill', clase: 'btn-outline-success' },
+    { valor: 'No contesta', label: 'No contesta', icono: 'bi-clock-fill', clase: 'btn-outline-warning' },
+    { valor: 'Revisita', label: 'Revisita', icono: 'bi-star-fill', clase: 'btn-outline-primary' },
+    { valor: 'No tocar', label: 'No tocar', icono: 'bi-slash-circle-fill', clase: 'btn-outline-danger' }
+];
+
 const PredicacionEdificios = () => {
     const {
         territorios,
@@ -29,6 +37,11 @@ const PredicacionEdificios = () => {
 
     const [edificioDetalle, setEdificioDetalle] = useState(null);
     const [loadingDetalleEdificio, setLoadingDetalleEdificio] = useState(false);
+
+    // Estado del modal de Bootstrap
+    const [dptoModal, setDptoModal] = useState(null);
+    const [estadoForm, setEstadoForm] = useState('No visitado');
+    const [observacionesForm, setObservacionesForm] = useState('');
 
     const yaCargoRef = useRef(false);
 
@@ -148,63 +161,69 @@ const PredicacionEdificios = () => {
         return { total, visitados, pendientes, noTocar, porcentaje };
     }, []);
 
-    const cambiarEstadoDpto = async (dpto, nuevoEstado, tocar = true) => {
-        setActualizandoDptoId(dpto.id);
+    const abrirModalEstadoDpto = (dpto) => {
+        const estadoInicial = dpto.tocar === false || dpto.estado === 'No tocar'
+            ? 'No tocar'
+            : (dpto.estado || 'No visitado');
+        setDptoModal(dpto);
+        setEstadoForm(estadoInicial);
+        setObservacionesForm(dpto.observaciones || '');
+    };
+
+    const cerrarModalDpto = () => {
+        if (actualizandoDptoId) return;
+        setDptoModal(null);
+    };
+
+    const guardarEstadoDpto = async (e) => {
+        if (e) e.preventDefault();
+        if (!dptoModal || !edificioActual) return;
+
+        const tocar = estadoForm !== 'No tocar';
+        setActualizandoDptoId(dptoModal.id);
+
         try {
             const payload = {
-                ...dpto,
-                estado: nuevoEstado,
+                estado: estadoForm,
                 tocar,
+                observaciones: observacionesForm.trim(),
                 edificio: { id: edificioActual.id }
             };
 
-            const res = await authFetch(`${api}/departamentos/editar/${dpto.id}`, {
+            const res = await authFetch(`${api}/departamentos/editar/${dptoModal.id}`, {
                 method: 'PUT',
                 body: JSON.stringify(payload)
             });
 
-            if (res.ok) {
-                Toast.fire({ icon: 'success', title: `Actualizado: ${dpto.piso}-${dpto.letra}` });
-                // Actualización local en memoria: 0 requests extra al servidor
-                setEdificioDetalle(prev => {
-                    if (!prev) return prev;
-                    return {
-                        ...prev,
-                        departamentos: (prev.departamentos || []).map(d =>
-                            d.id === dpto.id ? { ...d, estado: nuevoEstado, tocar } : d
-                        )
-                    };
-                });
-            } else {
-                throw new Error('Error al actualizar');
-            }
+            if (!res.ok) throw new Error('Error al actualizar');
+            const actualizado = await res.json();
+
+            Toast.fire({ icon: 'success', title: `Actualizado: ${dptoModal.piso}-${dptoModal.letra}` });
+
+            // Actualización local en memoria: 0 requests extra al servidor
+            setEdificioDetalle(prev => {
+                if (!prev) return prev;
+                return {
+                    ...prev,
+                    departamentos: (prev.departamentos || []).map(d =>
+                        d.id === dptoModal.id
+                            ? {
+                                ...d,
+                                estado: estadoForm,
+                                tocar,
+                                observaciones: payload.observaciones,
+                                ultimaFechaTrabajada: actualizado.ultimaFechaTrabajada || d.ultimaFechaTrabajada
+                            }
+                            : d
+                    )
+                };
+            });
+            setDptoModal(null);
         } catch (err) {
             console.error(err);
             Toast.fire({ icon: 'error', title: 'No se pudo actualizar el timbre' });
         } finally {
             setActualizandoDptoId(null);
-        }
-    };
-
-    const abrirModalEstadoDpto = async (dpto) => {
-        const { value: accion } = await Swal.fire({
-            title: `${edificioActual.direccion} · ${dpto.piso}-${dpto.letra}`,
-            input: 'radio',
-            inputOptions: {
-                'No visitado': '⬜ No visitado',
-                'Contesta': '✅ Contesta / Visitado',
-                'No contesta': '🟨 No contesta',
-                'Revisita': '⭐ Revisita',
-                'No tocar': '⛔ No tocar'
-            },
-            inputValue: dpto.tocar === false ? 'No tocar' : (dpto.estado || 'No visitado'),
-            showCancelButton: true,
-            confirmButtonText: 'Guardar',
-            cancelButtonText: 'Cancelar'
-        });
-
-        if (accion) {
-            await cambiarEstadoDpto(dpto, accion, accion !== 'No tocar');
         }
     };
 
@@ -223,6 +242,7 @@ const PredicacionEdificios = () => {
         setManzanas([]);
         setEdificios([]);
         setEdificioDetalle(null);
+        setDptoModal(null);
         setBusqueda('');
     };
 
@@ -231,12 +251,14 @@ const PredicacionEdificios = () => {
         setEdificioSelId(null);
         setEdificios([]);
         setEdificioDetalle(null);
+        setDptoModal(null);
         setBusqueda('');
     };
 
     const irAEdificios = () => {
         setEdificioSelId(null);
         setEdificioDetalle(null);
+        setDptoModal(null);
         setBusqueda('');
         setFiltroEstado('todos');
     };
@@ -607,8 +629,15 @@ const PredicacionEdificios = () => {
                                                             type="button"
                                                             disabled={actualizandoDptoId === dpto.id}
                                                             onClick={() => abrirModalEstadoDpto(dpto)}
-                                                            className={`btn w-100 py-2 px-1 shadow-sm rounded-3 ${badgeClaseEstado(dpto)}`}
+                                                            className={`btn w-100 py-2 px-1 shadow-sm rounded-3 position-relative ${badgeClaseEstado(dpto)}`}
+                                                            title={dpto.observaciones ? `Nota: ${dpto.observaciones}` : undefined}
                                                         >
+                                                            {dpto.observaciones && (
+                                                                <i
+                                                                    className="bi bi-chat-left-text-fill position-absolute top-0 end-0 m-1 opacity-75"
+                                                                    style={{ fontSize: '0.6rem' }}
+                                                                ></i>
+                                                            )}
                                                             <div className="fw-bold small">
                                                                 {actualizandoDptoId === dpto.id ? (
                                                                     <span className="spinner-border spinner-border-sm"></span>
@@ -631,6 +660,131 @@ const PredicacionEdificios = () => {
                     </>
                 )}
             </div>
+
+            {/* Modal de estado de timbre */}
+            {dptoModal && edificioActual && (
+                <>
+                    <div
+                        className="modal-backdrop fade show"
+                        style={{ backdropFilter: 'blur(2px)' }}
+                        onClick={cerrarModalDpto}
+                    ></div>
+                    <div
+                        className="modal fade show d-block"
+                        tabIndex="-1"
+                        role="dialog"
+                        aria-modal="true"
+                        onClick={cerrarModalDpto}
+                    >
+                        <div
+                            className="modal-dialog modal-dialog-centered modal-sm modal-fullscreen-sm-down"
+                            style={{ maxWidth: '420px' }}
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <form
+                                onSubmit={guardarEstadoDpto}
+                                className="modal-content border-0 shadow-lg rounded-4 bg-body overflow-hidden"
+                            >
+                                <div className="modal-header border-bottom-0 pb-2 px-4 pt-4">
+                                    <div>
+                                        <span className="badge bg-success-subtle text-success-emphasis rounded-pill mb-1">
+                                            <i className="bi bi-building me-1"></i>
+                                            {edificioActual.direccion}
+                                        </span>
+                                        <h5 className="modal-title fw-bold text-body mb-0">
+                                            Timbre {dptoModal.piso}-{dptoModal.letra}
+                                        </h5>
+                                        {dptoModal.ultimaFechaTrabajada && (
+                                            <small className="text-body-secondary">
+                                                Última vez:{' '}
+                                                {new Date(dptoModal.ultimaFechaTrabajada).toLocaleDateString('es-AR', {
+                                                    day: '2-digit',
+                                                    month: '2-digit',
+                                                    year: 'numeric'
+                                                })}
+                                            </small>
+                                        )}
+                                    </div>
+                                    <button
+                                        type="button"
+                                        className="btn-close"
+                                        aria-label="Cerrar"
+                                        onClick={cerrarModalDpto}
+                                        disabled={actualizandoDptoId === dptoModal.id}
+                                    ></button>
+                                </div>
+
+                                <div className="modal-body px-4 py-2">
+                                    <label className="form-label small fw-semibold text-body-secondary mb-2">
+                                        Estado del timbre
+                                    </label>
+                                    <div className="d-grid gap-2 mb-3">
+                                        {ESTADOS_DPTO.map((op) => {
+                                            const activo = estadoForm === op.valor;
+                                            return (
+                                                <button
+                                                    key={op.valor}
+                                                    type="button"
+                                                    onClick={() => setEstadoForm(op.valor)}
+                                                    className={`btn d-flex align-items-center justify-content-between rounded-3 px-3 py-2 fw-semibold ${
+                                                        activo ? op.clase.replace('btn-outline-', 'btn-') : op.clase
+                                                    }`}
+                                                >
+                                                    <span>
+                                                        <i className={`bi ${op.icono} me-2`}></i>
+                                                        {op.label}
+                                                    </span>
+                                                    {activo && <i className="bi bi-check2-circle"></i>}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+
+                                    <label htmlFor="dpto-obs" className="form-label small fw-semibold text-body-secondary mb-1">
+                                        Observaciones <span className="fw-normal">(opcional)</span>
+                                    </label>
+                                    <textarea
+                                        id="dpto-obs"
+                                        className="form-control bg-body-tertiary border-0 rounded-3"
+                                        rows="2"
+                                        placeholder="Ej: Volver a la tarde, atendió por portero..."
+                                        value={observacionesForm}
+                                        onChange={(e) => setObservacionesForm(e.target.value)}
+                                    />
+                                </div>
+
+                                <div className="modal-footer border-top-0 px-4 pb-4 pt-2 d-flex gap-2">
+                                    <button
+                                        type="button"
+                                        className="btn btn-outline-secondary rounded-pill flex-grow-1"
+                                        onClick={cerrarModalDpto}
+                                        disabled={actualizandoDptoId === dptoModal.id}
+                                    >
+                                        Cancelar
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        className="btn btn-success rounded-pill flex-grow-1 fw-semibold"
+                                        disabled={actualizandoDptoId === dptoModal.id}
+                                    >
+                                        {actualizandoDptoId === dptoModal.id ? (
+                                            <>
+                                                <span className="spinner-border spinner-border-sm me-2"></span>
+                                                Guardando...
+                                            </>
+                                        ) : (
+                                            <>
+                                                <i className="bi bi-check-lg me-1"></i>
+                                                Guardar
+                                            </>
+                                        )}
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </>
+            )}
         </>
     );
 };
