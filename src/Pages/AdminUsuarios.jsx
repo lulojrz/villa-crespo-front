@@ -515,7 +515,7 @@ const AdminUsuarios = () => {
                                                 <th className="text-body-secondary fw-semibold">Apellido</th>
                                                 <th className="text-body-secondary fw-semibold">Usuario</th>
                                                 <th className="text-body-secondary fw-semibold text-center">Teléfono</th>
-                                                <th className="text-body-secondary fw-semibold text-center">Inv.</th>
+                                                <th className="text-body-secondary fw-semibold text-center">Conductor</th>
                                                 <th className="text-body-secondary fw-semibold">Rol</th>
                                                 <th className="text-body-secondary fw-semibold">Asignación</th>
                                                 <th className="text-body-secondary fw-semibold">Grupo</th>
@@ -546,9 +546,7 @@ const AdminUsuarios = () => {
                                                             )}
                                                         </td>
                                                         <td className="text-center">
-                                                            {u.carrito && <span title="Tiene Carrito" className="me-1">🛒</span>}
-                                                            {u.banner && <span title="Tiene Banner">🏳️</span>}
-                                                            {!u.carrito && !u.banner && <span className="text-muted small">-</span>}
+                                                            {u.conductor ? <span className="badge bg-success">Sí</span> : <span className="badge bg-secondary">No</span>}
                                                         </td>
                                                         <td>{renderBadgeRol(u.privilegio)}</td>
                                                         <td>{renderBadgeAsignacion(u.asignacion)}</td>
