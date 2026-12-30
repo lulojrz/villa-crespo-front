@@ -20,10 +20,26 @@ const PredicacionEdificios = () => {
     const [busqueda, setBusqueda] = useState('');
     const [filtroEstado, setFiltroEstado] = useState('todos'); // todos | pendiente | tocado | no_tocar
     const [actualizandoDptoId, setActualizandoDptoId] = useState(null);
+
     const [manzanas, setManzanas] = useState([]);
     const [loadingManzanas, setLoadingManzanas] = useState(false);
 
+    const [edificios, setEdificios] = useState([]);
+    const [loadingEdificios, setLoadingEdificios] = useState(false);
+
+    const [edificioDetalle, setEdificioDetalle] = useState(null);
+    const [loadingDetalleEdificio, setLoadingDetalleEdificio] = useState(false);
+
     const yaCargoRef = useRef(false);
+
+    const Toast = useMemo(() => Swal.mixin({
+        toast: true,
+        position: 'top-end',
+        showConfirmButton: false,
+        timer: 2000,
+        timerProgressBar: true
+    }), []);
+
     const cargarManzanas = useCallback(async (territorioId) => {
         if (!territorioId) {
             setManzanas([]);
@@ -42,15 +58,48 @@ const PredicacionEdificios = () => {
         }
     }, [api, authFetch]);
 
-    const Toast = useMemo(() => Swal.mixin({
-        toast: true,
-        position: 'top-end',
-        showConfirmButton: false,
-        timer: 2000,
-        timerProgressBar: true
-    }), []);
+    const cargarEdificios = useCallback(async (manzanaId) => {
+        if (!manzanaId) {
+            setEdificios([]);
+            return;
+        }
+        setLoadingEdificios(true);
+        try {
+            const res = await authFetch(`${api}/api/edificios?manzanaId=${manzanaId}&page=0&size=50`);
+            const data = await res.json();
+            const lista = Array.isArray(data)
+                ? data
+                : Array.isArray(data?.content) ? data.content : [];
+            setEdificios(lista);
+        } catch (error) {
+            console.error('Error cargando edificios:', error);
+            setEdificios([]);
+            Toast.fire({ icon: 'error', title: 'Error al cargar edificios' });
+        } finally {
+            setLoadingEdificios(false);
+        }
+    }, [api, authFetch, Toast]);
 
-    // Carga inicial única (evita el bucle infinito cuando cargarTerritorios cambia de referencia)
+    const cargarDetalleEdificio = useCallback(async (edificioId) => {
+        if (!edificioId) {
+            setEdificioDetalle(null);
+            return;
+        }
+        setLoadingDetalleEdificio(true);
+        try {
+            const res = await authFetch(`${api}/api/edificios/${edificioId}`);
+            if (!res.ok) throw new Error('No se pudo cargar el edificio');
+            const data = await res.json();
+            setEdificioDetalle(data);
+        } catch (error) {
+            console.error('Error cargando detalle del edificio:', error);
+            Toast.fire({ icon: 'error', title: 'Error al cargar timbres del edificio' });
+        } finally {
+            setLoadingDetalleEdificio(false);
+        }
+    }, [api, authFetch, Toast]);
+
+    // Carga inicial única
     useEffect(() => {
         if (!yaCargoRef.current && cargarTerritorios) {
             yaCargoRef.current = true;
@@ -58,7 +107,6 @@ const PredicacionEdificios = () => {
         }
     }, [cargarTerritorios]);
 
-    // Soporta tanto array directo como Page<Territorio> ({ content: [...] })
     const listaTerritorios = useMemo(() => {
         if (Array.isArray(territorios)) return territorios;
         if (Array.isArray(territorios?.content)) return territorios.content;
@@ -69,32 +117,30 @@ const PredicacionEdificios = () => {
         () => listaTerritorios.find(t => t.id === territorioSelId) || null,
         [listaTerritorios, territorioSelId]
     );
+
     const manzanaActual = useMemo(
         () => manzanas.find(m => m.id === manzanaSelId) || null,
         [manzanas, manzanaSelId]
     );
 
+    const edificioActual = useMemo(() => {
+        if (!edificioSelId) return null;
+        if (edificioDetalle?.id === edificioSelId) return edificioDetalle;
+        return edificios.find(e => e.id === edificioSelId) || null;
+    }, [edificioSelId, edificioDetalle, edificios]);
 
-
-    const edificioActual = useMemo(
-        () => manzanaActual?.edificios?.find(e => e.id === edificioSelId) || null,
-        [manzanaActual, edificioSelId]
-    );
-
-    const calcularStatsEdificios = useCallback((edificios = []) => {
+    const calcularStatsDepartamentos = useCallback((departamentos = []) => {
         let total = 0;
         let visitados = 0;
         let noTocar = 0;
 
-        edificios.forEach(ed => {
-            (ed.departamentos || []).forEach(d => {
-                total++;
-                if (d.tocar === false || d.estado === 'No tocar') {
-                    noTocar++;
-                } else if (d.estado && d.estado !== 'No visitado') {
-                    visitados++;
-                }
-            });
+        departamentos.forEach(d => {
+            total++;
+            if (d.tocar === false || d.estado === 'No tocar') {
+                noTocar++;
+            } else if (d.estado && d.estado !== 'No visitado') {
+                visitados++;
+            }
         });
 
         const pendientes = Math.max(0, total - visitados - noTocar);
@@ -119,7 +165,16 @@ const PredicacionEdificios = () => {
 
             if (res.ok) {
                 Toast.fire({ icon: 'success', title: `Actualizado: ${dpto.piso}-${dpto.letra}` });
-                await cargarTerritorios(true);
+                // Actualización local en memoria: 0 requests extra al servidor
+                setEdificioDetalle(prev => {
+                    if (!prev) return prev;
+                    return {
+                        ...prev,
+                        departamentos: (prev.departamentos || []).map(d =>
+                            d.id === dpto.id ? { ...d, estado: nuevoEstado, tocar } : d
+                        )
+                    };
+                });
             } else {
                 throw new Error('Error al actualizar');
             }
@@ -166,18 +221,36 @@ const PredicacionEdificios = () => {
         setManzanaSelId(null);
         setEdificioSelId(null);
         setManzanas([]);
+        setEdificios([]);
+        setEdificioDetalle(null);
         setBusqueda('');
     };
+
     const irAManzanas = () => {
         setManzanaSelId(null);
         setEdificioSelId(null);
+        setEdificios([]);
+        setEdificioDetalle(null);
         setBusqueda('');
     };
 
     const irAEdificios = () => {
         setEdificioSelId(null);
+        setEdificioDetalle(null);
         setBusqueda('');
         setFiltroEstado('todos');
+    };
+
+    const actualizarVistaActual = () => {
+        if (edificioSelId) {
+            cargarDetalleEdificio(edificioSelId);
+        } else if (manzanaSelId) {
+            cargarEdificios(manzanaSelId);
+        } else if (territorioSelId) {
+            cargarManzanas(territorioSelId);
+        } else {
+            cargarTerritorios(true);
+        }
     };
 
     const territoriosFiltrados = useMemo(() => {
@@ -199,13 +272,12 @@ const PredicacionEdificios = () => {
     }, [manzanas, busqueda]);
 
     const edificiosFiltrados = useMemo(() => {
-        const lista = manzanaActual?.edificios || [];
         const q = busqueda.trim().toLowerCase();
-        if (!q) return lista;
-        return lista.filter(e =>
+        if (!q) return edificios;
+        return edificios.filter(e =>
             `${e.direccion} ${e.categoria}`.toLowerCase().includes(q)
         );
-    }, [manzanaActual, busqueda]);
+    }, [edificios, busqueda]);
 
     const departamentosFiltrados = useMemo(() => {
         const lista = [...(edificioActual?.departamentos || [])].sort((a, b) => {
@@ -222,6 +294,13 @@ const PredicacionEdificios = () => {
             return true;
         });
     }, [edificioActual, filtroEstado]);
+
+    const statsEdificioActual = useMemo(
+        () => calcularStatsDepartamentos(edificioActual?.departamentos || []),
+        [edificioActual, calcularStatsDepartamentos]
+    );
+
+    const cargandoActual = loadingTerritorios || loadingManzanas || loadingEdificios || loadingDetalleEdificio;
 
     return (
         <>
@@ -283,11 +362,11 @@ const PredicacionEdificios = () => {
 
                             <button
                                 className="btn btn-sm btn-outline-success w-100 w-sm-auto text-nowrap"
-                                onClick={() => cargarTerritorios(true)}
-                                disabled={loadingTerritorios}
+                                onClick={actualizarVistaActual}
+                                disabled={cargandoActual}
                             >
                                 <i className="bi bi-arrow-clockwise me-1"></i>
-                                {loadingTerritorios ? 'Actualizando...' : 'Actualizar'}
+                                {cargandoActual ? 'Actualizando...' : 'Actualizar'}
                             </button>
                         </div>
 
@@ -320,52 +399,35 @@ const PredicacionEdificios = () => {
                                         </div>
                                     </div>
                                 ) : (
-                                    territoriosFiltrados.map(t => {
-                                        const todosEdificios = (t.manzanas || []).flatMap(m => m.edificios || []);
-                                        const stats = calcularStatsEdificios(todosEdificios);
-
-                                        return (
-                                            <div key={t.id} className="col-12 col-sm-6 col-lg-4">
-                                                <div
-                                                    className="card h-100 shadow-sm border-0 rounded-3"
-                                                    style={{ cursor: 'pointer' }}
-                                                    onClick={() => {
-                                                        setTerritorioSelId(t.id);
-                                                        setManzanaSelId(null);
-                                                        setEdificioSelId(null);
-                                                        setBusqueda('');
-                                                        cargarManzanas(t.id);
-                                                    }}
-                                                >
-                                                    <div className="card-body p-3">
-                                                        <div className="d-flex justify-content-between align-items-center mb-2">
-                                                            <h5 className="fw-bold text-success mb-0 h6 h5-md">
-                                                                Territorio {t.numero}
-                                                            </h5>
-                                                            <i className="bi bi-chevron-right text-muted"></i>
-                                                        </div>
-                                                        <div className="small text-muted mb-2">
-                                                            {t.manzanas?.length || 0} manzanas · {todosEdificios.length} edificios
-                                                        </div>
-                                                        {stats.total > 0 && (
-                                                            <>
-                                                                <div className="progress mb-1" style={{ height: '6px' }}>
-                                                                    <div
-                                                                        className="progress-bar bg-success"
-                                                                        style={{ width: `${stats.porcentaje}%` }}
-                                                                    ></div>
-                                                                </div>
-                                                                <div className="d-flex justify-content-between small text-muted">
-                                                                    <span>{stats.porcentaje}% completado</span>
-                                                                    <span>{stats.pendientes} pend.</span>
-                                                                </div>
-                                                            </>
-                                                        )}
+                                    territoriosFiltrados.map(t => (
+                                        <div key={t.id} className="col-12 col-sm-6 col-lg-4">
+                                            <div
+                                                className="card h-100 shadow-sm border-0 rounded-3"
+                                                style={{ cursor: 'pointer' }}
+                                                onClick={() => {
+                                                    setTerritorioSelId(t.id);
+                                                    setManzanaSelId(null);
+                                                    setEdificioSelId(null);
+                                                    setEdificios([]);
+                                                    setEdificioDetalle(null);
+                                                    setBusqueda('');
+                                                    cargarManzanas(t.id);
+                                                }}
+                                            >
+                                                <div className="card-body p-3">
+                                                    <div className="d-flex justify-content-between align-items-center mb-1">
+                                                        <h5 className="fw-bold text-success mb-0 h6 h5-md">
+                                                            Territorio {t.numero}
+                                                        </h5>
+                                                        <i className="bi bi-chevron-right text-muted"></i>
+                                                    </div>
+                                                    <div className="small text-muted">
+                                                        {t.manzanas?.length ?? 0} manzanas
                                                     </div>
                                                 </div>
                                             </div>
-                                        );
-                                    })
+                                        </div>
+                                    ))
                                 )}
                             </div>
                         )}
@@ -377,48 +439,49 @@ const PredicacionEdificios = () => {
                                     <i className="bi bi-arrow-left me-1"></i> Volver a Territorios
                                 </button>
 
-                                <div className="row g-2 g-md-3">
-                                    {loadingManzanas ? (
-                                        <div className="text-center py-4">
-                                            <div className="spinner-border spinner-border-sm text-primary" role="status"></div>
-                                            <span className="ms-2 text-muted small">Cargando manzanas...</span>
-                                        </div>
-                                    ) : manzanasFiltradas.length === 0 ? (
-                                        <div className="alert alert-light border text-center text-muted py-4">
-                                            No hay manzanas en este territorio.
-                                        </div>
-                                    ) : (
-                                        <div className="row g-2 g-md-3">
-                                            {manzanasFiltradas.map(m => (
-                                                <div key={m.id} className="col-12 col-md-6">
-                                                    <div
-                                                        className="card h-100 shadow-sm border-0 rounded-3"
-                                                        style={{ cursor: 'pointer' }}
-                                                        onClick={() => {
-                                                            setManzanaSelId(m.id);
-                                                            setBusqueda('');
-                                                        }}
-                                                    >
-                                                        <div className="card-body p-3">
-                                                            <div className="d-flex justify-content-between align-items-start gap-2 mb-1">
-                                                                <h5 className="fw-bold text-primary mb-0 h6">{m.nombre}</h5>
-                                                                <span className="badge bg-success-subtle text-success-emphasis text-nowrap">
-                                                                    {m.cantidadEdificios ?? m.edificios?.length ?? 0} edificios
-                                                                </span>
-                                                            </div>
-                                                            <p className="small text-muted mb-0 text-break">
-                                                                <i className="bi bi-signpost-2 me-1"></i>
-                                                                {[m.calleNorte, m.calleSur, m.calleEste, m.calleOeste]
-                                                                    .filter(Boolean)
-                                                                    .join(' · ') || 'Calles no especificadas'}
-                                                            </p>
+                                {loadingManzanas ? (
+                                    <div className="text-center py-4">
+                                        <div className="spinner-border spinner-border-sm text-primary" role="status"></div>
+                                        <span className="ms-2 text-muted small">Cargando manzanas...</span>
+                                    </div>
+                                ) : manzanasFiltradas.length === 0 ? (
+                                    <div className="alert alert-light border text-center text-muted py-4">
+                                        No hay manzanas en este territorio.
+                                    </div>
+                                ) : (
+                                    <div className="row g-2 g-md-3">
+                                        {manzanasFiltradas.map(m => (
+                                            <div key={m.id} className="col-12 col-md-6">
+                                                <div
+                                                    className="card h-100 shadow-sm border-0 rounded-3"
+                                                    style={{ cursor: 'pointer' }}
+                                                    onClick={() => {
+                                                        setManzanaSelId(m.id);
+                                                        setEdificioSelId(null);
+                                                        setEdificioDetalle(null);
+                                                        setBusqueda('');
+                                                        cargarEdificios(m.id);
+                                                    }}
+                                                >
+                                                    <div className="card-body p-3">
+                                                        <div className="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                                            <h5 className="fw-bold text-primary mb-0 h6">{m.nombre}</h5>
+                                                            <span className="badge bg-success-subtle text-success-emphasis text-nowrap">
+                                                                {m.cantidadEdificios ?? m.edificios?.length ?? 0} edificios
+                                                            </span>
                                                         </div>
+                                                        <p className="small text-muted mb-0 text-break">
+                                                            <i className="bi bi-signpost-2 me-1"></i>
+                                                            {[m.calleNorte, m.calleSur, m.calleEste, m.calleOeste]
+                                                                .filter(Boolean)
+                                                                .join(' · ') || 'Calles no especificadas'}
+                                                        </p>
                                                     </div>
                                                 </div>
-                                            ))}
-                                        </div>
-                                    )}
-                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
                             </>
                         )}
 
@@ -429,51 +492,42 @@ const PredicacionEdificios = () => {
                                     <i className="bi bi-arrow-left me-1"></i> Volver a Manzanas
                                 </button>
 
-                                <div className="row g-2 g-md-3">
-                                    {edificiosFiltrados.length === 0 ? (
-                                        <div className="col-12">
-                                            <div className="alert alert-light border text-center text-muted py-4">
-                                                No hay edificios cargados en esta manzana.
-                                            </div>
-                                        </div>
-                                    ) : (
-                                        edificiosFiltrados.map(ed => {
-                                            const stats = calcularStatsEdificios([ed]);
-                                            return (
-                                                <div key={ed.id} className="col-12 col-sm-6 col-lg-4">
-                                                    <div
-                                                        className="card h-100 shadow-sm border-0 rounded-3"
-                                                        style={{ cursor: 'pointer' }}
-                                                        onClick={() => {
-                                                            setEdificioSelId(ed.id);
-                                                            setFiltroEstado('todos');
-                                                        }}
-                                                    >
-                                                        <div className="card-body p-3">
-                                                            <div className="d-flex justify-content-between align-items-start gap-2 mb-1">
-                                                                <h6 className="fw-bold mb-0 text-break">{ed.direccion}</h6>
-                                                                <span className="badge bg-secondary text-nowrap">{ed.categoria || 'Edificio'}</span>
-                                                            </div>
-                                                            <div className="small text-muted mb-2">
-                                                                {stats.total} timbres · {stats.noTocar > 0 ? `${stats.noTocar} no tocar` : 'Sin restricciones'}
-                                                            </div>
-                                                            <div className="progress mb-1" style={{ height: '6px' }}>
-                                                                <div
-                                                                    className="progress-bar bg-success"
-                                                                    style={{ width: `${stats.porcentaje}%` }}
-                                                                ></div>
-                                                            </div>
-                                                            <div className="d-flex justify-content-between small text-muted">
-                                                                <span>{stats.visitados} visitados</span>
-                                                                <span>{stats.pendientes} pendientes</span>
-                                                            </div>
+                                {loadingEdificios ? (
+                                    <div className="text-center py-4">
+                                        <div className="spinner-border spinner-border-sm text-primary" role="status"></div>
+                                        <span className="ms-2 text-muted small">Cargando edificios...</span>
+                                    </div>
+                                ) : edificiosFiltrados.length === 0 ? (
+                                    <div className="alert alert-light border text-center text-muted py-4">
+                                        No hay edificios cargados en esta manzana.
+                                    </div>
+                                ) : (
+                                    <div className="row g-2 g-md-3">
+                                        {edificiosFiltrados.map(ed => (
+                                            <div key={ed.id} className="col-12 col-sm-6 col-lg-4">
+                                                <div
+                                                    className="card h-100 shadow-sm border-0 rounded-3"
+                                                    style={{ cursor: 'pointer' }}
+                                                    onClick={() => {
+                                                        setEdificioSelId(ed.id);
+                                                        setFiltroEstado('todos');
+                                                        cargarDetalleEdificio(ed.id);
+                                                    }}
+                                                >
+                                                    <div className="card-body p-3">
+                                                        <div className="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                                            <h6 className="fw-bold mb-0 text-break">{ed.direccion}</h6>
+                                                            <span className="badge bg-secondary text-nowrap">{ed.categoria || 'Edificio'}</span>
+                                                        </div>
+                                                        <div className="small text-muted">
+                                                            {ed.totalDepartamentos ?? 0} timbres configurados
                                                         </div>
                                                     </div>
                                                 </div>
-                                            );
-                                        })
-                                    )}
-                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
                             </>
                         )}
 
@@ -515,11 +569,33 @@ const PredicacionEdificios = () => {
 
                                 <div className="card shadow-sm border-0 rounded-3">
                                     <div className="card-header bg-body border-bottom-0 pt-3 px-3">
-                                        <h5 className="fw-bold mb-0 h6 h5-md text-break">{edificioActual.direccion}</h5>
-                                        <small className="text-muted">Tocá un timbre para actualizar su estado</small>
+                                        <div className="d-flex justify-content-between align-items-center gap-2 flex-wrap">
+                                            <div>
+                                                <h5 className="fw-bold mb-0 h6 h5-md text-break">{edificioActual.direccion}</h5>
+                                                <small className="text-muted">Tocá un timbre para actualizar su estado</small>
+                                            </div>
+                                            {!loadingDetalleEdificio && statsEdificioActual.total > 0 && (
+                                                <span className="badge bg-success-subtle text-success-emphasis">
+                                                    {statsEdificioActual.porcentaje}% completado ({statsEdificioActual.visitados}/{statsEdificioActual.total - statsEdificioActual.noTocar})
+                                                </span>
+                                            )}
+                                        </div>
+                                        {!loadingDetalleEdificio && statsEdificioActual.total > 0 && (
+                                            <div className="progress mt-2" style={{ height: '6px' }}>
+                                                <div
+                                                    className="progress-bar bg-success"
+                                                    style={{ width: `${statsEdificioActual.porcentaje}%` }}
+                                                ></div>
+                                            </div>
+                                        )}
                                     </div>
                                     <div className="card-body p-2 p-sm-3">
-                                        {departamentosFiltrados.length === 0 ? (
+                                        {loadingDetalleEdificio ? (
+                                            <div className="text-center py-4">
+                                                <div className="spinner-border spinner-border-sm text-primary" role="status"></div>
+                                                <span className="ms-2 text-muted small">Cargando timbres...</span>
+                                            </div>
+                                        ) : departamentosFiltrados.length === 0 ? (
                                             <p className="text-center text-muted my-3">
                                                 No hay timbres para mostrar con este filtro.
                                             </p>
