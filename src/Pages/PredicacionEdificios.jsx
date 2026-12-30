@@ -2,6 +2,7 @@ import React, { useState, useEffect, useContext, useMemo, useCallback, useRef } 
 import Swal from 'sweetalert2';
 import Header from '../Components/Header';
 import { NumerosContext } from '../context/NumerosContext';
+import { AuthContext } from '../context/AuthContext';
 
 const ESTADOS_DPTO = [
     { valor: 'No visitado', label: 'No visitado', icono: 'bi-circle', clase: 'btn-outline-secondary' },
