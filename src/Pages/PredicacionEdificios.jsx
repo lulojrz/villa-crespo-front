@@ -17,18 +17,27 @@ const PredicacionEdificios = () => {
         territorios,
         loadingTerritorios,
         cargarTerritorios,
-        authFetch,
-
+        authFetch
     } = useContext(NumerosContext);
+
     const { user } = useContext(AuthContext);
+
     const esConductor = useMemo(() => {
-        if (user?.conductor === true) return true;
-        try {
-            const stored = JSON.parse(localStorage.getItem('usuario') || 'null');
-            return stored?.conductor === true;
-        } catch {
-            return false;
-        }
+        const raw =
+            user?.conductor ??
+            user?.esConductor ??
+            (() => {
+                try {
+                    const u =
+                        JSON.parse(localStorage.getItem('usuario') || 'null') ||
+                        JSON.parse(localStorage.getItem('user') || 'null');
+                    return u?.conductor ?? u?.esConductor;
+                } catch {
+                    return false;
+                }
+            })();
+
+        return raw === true || raw === 'true' || raw === 1;
     }, [user]);
 
     const api = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
@@ -40,6 +49,8 @@ const PredicacionEdificios = () => {
     const [busqueda, setBusqueda] = useState('');
     const [filtroEstado, setFiltroEstado] = useState('todos'); // todos | pendiente | tocado | no_tocar
     const [actualizandoDptoId, setActualizandoDptoId] = useState(null);
+    const [actualizandoTerritorioId, setActualizandoTerritorioId] = useState(null);
+    const [actualizandoManzanaId, setActualizandoManzanaId] = useState(null);
 
     const [manzanas, setManzanas] = useState([]);
     const [loadingManzanas, setLoadingManzanas] = useState(false);
@@ -238,6 +249,7 @@ const PredicacionEdificios = () => {
             setActualizandoDptoId(null);
         }
     };
+
     const toggleCompletadoTerritorio = async (e, territorio) => {
         e.stopPropagation(); // Evita entrar al territorio al tocar el botón
         if (!esConductor) return;
@@ -538,8 +550,7 @@ const PredicacionEdificios = () => {
                                                         {esConductor && (
                                                             <button
                                                                 type="button"
-                                                                className={`btn btn-sm rounded-pill py-0 px-2 fw-semibold ${t.completado ? 'btn-success' : 'btn-outline-success'
-                                                                    }`}
+                                                                className={`btn btn-sm rounded-pill py-0 px-2 fw-semibold ${t.completado ? 'btn-success' : 'btn-outline-success'}`}
                                                                 disabled={actualizandoTerritorioId === t.id}
                                                                 onClick={(e) => toggleCompletadoTerritorio(e, t)}
                                                             >
@@ -617,8 +628,7 @@ const PredicacionEdificios = () => {
                                                             {esConductor && (
                                                                 <button
                                                                     type="button"
-                                                                    className={`btn btn-sm rounded-pill py-0 px-2 fw-semibold text-nowrap ${m.completada ? 'btn-success' : 'btn-outline-success'
-                                                                        }`}
+                                                                    className={`btn btn-sm rounded-pill py-0 px-2 fw-semibold text-nowrap ${m.completada ? 'btn-success' : 'btn-outline-success'}`}
                                                                     disabled={actualizandoManzanaId === m.id}
                                                                     onClick={(e) => toggleCompletadaManzana(e, m)}
                                                                 >
@@ -861,8 +871,7 @@ const PredicacionEdificios = () => {
                                                     key={op.valor}
                                                     type="button"
                                                     onClick={() => setEstadoForm(op.valor)}
-                                                    className={`btn d-flex align-items-center justify-content-between rounded-3 px-3 py-2 fw-semibold ${activo ? op.clase.replace('btn-outline-', 'btn-') : op.clase
-                                                        }`}
+                                                    className={`btn d-flex align-items-center justify-content-between rounded-3 px-3 py-2 fw-semibold ${activo ? op.clase.replace('btn-outline-', 'btn-') : op.clase}`}
                                                 >
                                                     <span>
                                                         <i className={`bi ${op.icono} me-2`}></i>
