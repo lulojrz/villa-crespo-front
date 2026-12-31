@@ -37,7 +37,7 @@ const AdminSalidas = () => {
         setLoading(true);
         try {
             const [resDisp, resSalidas, resTerr] = await Promise.all([
-                authFetch(`${api}/api/salidas/disponibilidades/todas`),
+                authFetch(`${api}/usuarios/conductores`),
                 authFetch(`${api}/api/salidas/traer`),
                 authFetch(`${api}/api/territorios/traer?page=0&size=100`)
             ]);
