@@ -19,7 +19,7 @@ const CambiarContrasena = lazy(() => import('./Pages/CambiarContrasena'))
 const PredicacionPublica = lazy(() => import('./Pages/PredicacionPublica'))
 const PredicacionEdificios = lazy(() => import('./Pages/PredicacionEdificios'))
 const PredicacionTelefonica = lazy(() => import('./Pages/PredicacionTelefonica'))
-const MisRevisitas = lazy(() => import('./Pages/MisRevisitas'))
+const MisRevisitas = lazy(() => import('./Components/MisRevisitas'))
 const MisDisponibilidades = lazy(() => import('./Components/MisDisponibilidades'))
 const ProgramaPredicacion = lazy(() => import('./Components/ProgramaPredicacion'))
 
