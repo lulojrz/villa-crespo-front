@@ -1,9 +1,11 @@
-﻿import React, { useState, useEffect, useContext, useCallback } from 'react';
+﻿import React, { useState, useEffect, useContext, useCallback, useMemo } from 'react';
 import Swal from 'sweetalert2';
 import { NumerosContext } from '../context/NumerosContext';
+
 const AdminSalidas = () => {
-    const api = import.meta.env.VITE_API_URL;
-    const { authFetch } = useContext(NumerosContext)
+    const api = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+    const { authFetch } = useContext(NumerosContext);
+
     const [disponibilidades, setDisponibilidades] = useState([]);
     const [salidas, setSalidas] = useState([]);
     const [territorios, setTerritorios] = useState([]);
@@ -16,9 +18,14 @@ const AdminSalidas = () => {
     const [territorioId, setTerritorioId] = useState('');
     const [grupos, setGrupos] = useState('Toda la congregación');
 
-    const Toast = Swal.mixin({
-        toast: true, position: 'top-end', showConfirmButton: false, timer: 2000, timerProgressBar: true
-    });
+    const Toast = useMemo(() => Swal.mixin({
+        toast: true,
+        position: 'top-end',
+        showConfirmButton: false,
+        timer: 2000,
+        timerProgressBar: true
+    }), []);
+
     const normalizarDia = (dia) =>
         String(dia || '')
             .trim()
@@ -32,17 +39,51 @@ const AdminSalidas = () => {
             const [resDisp, resSalidas, resTerr] = await Promise.all([
                 authFetch(`${api}/api/salidas/disponibilidades/todas`),
                 authFetch(`${api}/api/salidas/traer`),
-                authFetch(`${api}/api/territorios/traer`)
+                authFetch(`${api}/api/territorios/traer?page=0&size=100`)
             ]);
-            setDisponibilidades(await resDisp.json());
-            setSalidas(await resSalidas.json());
-            setTerritorios(await resTerr.json());
+
+            if (resDisp.ok) {
+                const dataDisp = await resDisp.json();
+                setDisponibilidades(
+                    Array.isArray(dataDisp)
+                        ? dataDisp
+                        : Array.isArray(dataDisp?.content) ? dataDisp.content : []
+                );
+            } else {
+                console.error('Error disponibilidades:', resDisp.status);
+                setDisponibilidades([]);
+            }
+
+            if (resSalidas.ok) {
+                const dataSal = await resSalidas.json();
+                setSalidas(
+                    Array.isArray(dataSal)
+                        ? dataSal
+                        : Array.isArray(dataSal?.content) ? dataSal.content : []
+                );
+            } else {
+                console.error('Error salidas:', resSalidas.status);
+                setSalidas([]);
+            }
+
+            if (resTerr.ok) {
+                const dataTerr = await resTerr.json();
+                setTerritorios(
+                    Array.isArray(dataTerr)
+                        ? dataTerr
+                        : Array.isArray(dataTerr?.content) ? dataTerr.content : []
+                );
+            } else {
+                console.error('Error territorios:', resTerr.status);
+                setTerritorios([]);
+            }
         } catch (e) {
-            console.error(e);
+            console.error('Error cargando datos en AdminSalidas:', e);
+            Toast.fire({ icon: 'error', title: 'Error al cargar los datos' });
         } finally {
             setLoading(false);
         }
-    }, [api, authFetch]);
+    }, [api, authFetch, Toast]);
 
     useEffect(() => {
         fetchData();
@@ -60,32 +101,50 @@ const AdminSalidas = () => {
             };
             if (territorioId) body.territorio = { id: territorioId };
 
-            await authFetch(`${api}/salidas/agregar`, {
+            const res = await authFetch(`${api}/api/salidas/agregar`, {
                 method: 'POST',
                 body: JSON.stringify(body)
             });
 
+            if (!res.ok) throw new Error('Error al crear salida');
+
             Toast.fire({ icon: 'success', title: 'Salida programada' });
-            setFecha(''); setHora(''); setPuntoEncuentro(''); setConductorId(''); setTerritorioId(''); setGrupos('Toda la congregación');
+            setFecha('');
+            setHora('');
+            setPuntoEncuentro('');
+            setConductorId('');
+            setTerritorioId('');
+            setGrupos('Toda la congregación');
             fetchData();
         } catch (e) {
             console.error(e);
+            Toast.fire({ icon: 'error', title: 'No se pudo programar la salida' });
         }
     };
 
     const borrarSalida = async (id) => {
         try {
-            await authFetch(`${api}/salidas/borrar/${id}`, {
+            const res = await authFetch(`${api}/api/salidas/borrar/${id}`, {
                 method: 'DELETE'
             });
+
+            if (!res.ok) throw new Error('Error al borrar salida');
+
             Toast.fire({ icon: 'success', title: 'Borrada' });
             fetchData();
         } catch (e) {
             console.error(e);
+            Toast.fire({ icon: 'error', title: 'No se pudo borrar la salida' });
         }
     };
 
-    if (loading) return <div className="text-center mt-5"><div className="spinner-border text-primary"></div></div>;
+    if (loading) {
+        return (
+            <div className="text-center mt-5">
+                <div className="spinner-border text-primary"></div>
+            </div>
+        );
+    }
 
     // Agrupar disponibilidades por día para una mejor visualización
     const dispPorDia = disponibilidades.reduce((acc, d) => {
@@ -106,11 +165,15 @@ const AdminSalidas = () => {
                 <div className="col-12 col-lg-5">
                     <div className="card shadow-sm border-0 h-100">
                         <div className="card-header bg-info bg-opacity-10 border-bottom-0 pt-3 pb-2">
-                            <h5 className="fw-bold m-0 text-info-emphasis"><i className="bi bi-person-lines-fill me-2"></i>Disponibilidad de Hermanos</h5>
+                            <h5 className="fw-bold m-0 text-info-emphasis">
+                                <i className="bi bi-person-lines-fill me-2"></i>Disponibilidad de Hermanos
+                            </h5>
                         </div>
                         <div className="card-body p-0">
                             {Object.keys(dispPorDia).length === 0 ? (
-                                <div className="p-4 text-center text-muted">Ningún hermano ha cargado disponibilidades aún.</div>
+                                <div className="p-4 text-center text-muted">
+                                    Ningún hermano ha cargado disponibilidades aún.
+                                </div>
                             ) : (
                                 <div className="accordion accordion-flush" id="accordionDisp">
                                     {['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'].map(dia => {
@@ -120,17 +183,34 @@ const AdminSalidas = () => {
                                         return (
                                             <div className="accordion-item" key={dia}>
                                                 <h2 className="accordion-header">
-                                                    <button className="accordion-button collapsed fw-bold" type="button" data-bs-toggle="collapse" data-bs-target={`#col-${clave}`}>
+                                                    <button
+                                                        className="accordion-button collapsed fw-bold"
+                                                        type="button"
+                                                        data-bs-toggle="collapse"
+                                                        data-bs-target={`#col-${clave}`}
+                                                    >
                                                         {dia}s ({lista.length})
                                                     </button>
                                                 </h2>
-                                                <div id={`col-${clave}`} className="accordion-collapse collapse" data-bs-parent="#accordionDisp">
+                                                <div
+                                                    id={`col-${clave}`}
+                                                    className="accordion-collapse collapse"
+                                                    data-bs-parent="#accordionDisp"
+                                                >
                                                     <div className="accordion-body p-0">
                                                         <ul className="list-group list-group-flush">
                                                             {lista.map(d => (
-                                                                <li key={d.id} className="list-group-item d-flex justify-content-between align-items-center">
-                                                                    <span><i className="bi bi-person-fill me-2 text-primary"></i>{d.nombreCompleto}</span>
-                                                                    <span className="badge bg-secondary rounded-pill">{d.hora} hs</span>
+                                                                <li
+                                                                    key={d.id}
+                                                                    className="list-group-item d-flex justify-content-between align-items-center"
+                                                                >
+                                                                    <span>
+                                                                        <i className="bi bi-person-fill me-2 text-primary"></i>
+                                                                        {d.nombreCompleto}
+                                                                    </span>
+                                                                    <span className="badge bg-secondary rounded-pill">
+                                                                        {d.hora} hs
+                                                                    </span>
                                                                 </li>
                                                             ))}
                                                         </ul>
@@ -149,27 +229,60 @@ const AdminSalidas = () => {
                 <div className="col-12 col-lg-7">
                     <div className="card shadow-sm border-0 mb-4 bg-body-tertiary">
                         <div className="card-body">
-                            <h5 className="fw-bold mb-3"><i className="bi bi-plus-circle me-2"></i>Programar Nueva Salida</h5>
+                            <h5 className="fw-bold mb-3">
+                                <i className="bi bi-plus-circle me-2"></i>Programar Nueva Salida
+                            </h5>
                             <form onSubmit={crearSalida} className="row g-3">
                                 <div className="col-md-6">
                                     <label className="form-label small fw-bold">Fecha</label>
-                                    <input type="date" className="form-control" required value={fecha} onChange={e => setFecha(e.target.value)} />
+                                    <input
+                                        type="date"
+                                        className="form-control"
+                                        required
+                                        value={fecha}
+                                        onChange={e => setFecha(e.target.value)}
+                                    />
                                 </div>
                                 <div className="col-md-6">
                                     <label className="form-label small fw-bold">Hora</label>
-                                    <input type="time" className="form-control" required value={hora} onChange={e => setHora(e.target.value)} />
+                                    <input
+                                        type="time"
+                                        className="form-control"
+                                        required
+                                        value={hora}
+                                        onChange={e => setHora(e.target.value)}
+                                    />
                                 </div>
                                 <div className="col-md-6">
                                     <label className="form-label small fw-bold">Punto de Encuentro</label>
-                                    <input type="text" className="form-control" required value={puntoEncuentro} onChange={e => setPuntoEncuentro(e.target.value)} placeholder="Ej: Salón, Casa hno Juan..." />
+                                    <input
+                                        type="text"
+                                        className="form-control"
+                                        required
+                                        value={puntoEncuentro}
+                                        onChange={e => setPuntoEncuentro(e.target.value)}
+                                        placeholder="Ej: Salón, Casa hno Juan..."
+                                    />
                                 </div>
                                 <div className="col-md-6">
                                     <label className="form-label small fw-bold text-primary">Grupo(s) Destinatario(s)</label>
-                                    <input type="text" className="form-control border-primary" required value={grupos} onChange={e => setGrupos(e.target.value)} placeholder="Ej: Toda la congregación, Grupo 1 y 2..." />
+                                    <input
+                                        type="text"
+                                        className="form-control border-primary"
+                                        required
+                                        value={grupos}
+                                        onChange={e => setGrupos(e.target.value)}
+                                        placeholder="Ej: Toda la congregación, Grupo 1 y 2..."
+                                    />
                                 </div>
                                 <div className="col-md-12">
                                     <label className="form-label small fw-bold">Conductor</label>
-                                    <select className="form-select" required value={conductorId} onChange={e => setConductorId(e.target.value)}>
+                                    <select
+                                        className="form-select"
+                                        required
+                                        value={conductorId}
+                                        onChange={e => setConductorId(e.target.value)}
+                                    >
                                         <option value="">Seleccione...</option>
                                         {disponibilidades.map(d => (
                                             <option key={d.id} value={d.usuarioId}>
@@ -180,14 +293,25 @@ const AdminSalidas = () => {
                                 </div>
                                 <div className="col-md-12">
                                     <div className="d-flex justify-content-between align-items-center mb-1">
-                                        <label className="form-label small fw-bold text-success m-0"><i className="bi bi-map-fill me-1"></i> Territorio Asignado (Opcional)</label>
+                                        <label className="form-label small fw-bold text-success m-0">
+                                            <i className="bi bi-map-fill me-1"></i> Territorio Asignado (Opcional)
+                                        </label>
                                         <div>
-                                            <button type="button" className="btn btn-sm btn-outline-secondary fw-bold py-0" disabled title="La visualización de mapas está temporalmente deshabilitada.">
+                                            <button
+                                                type="button"
+                                                className="btn btn-sm btn-outline-secondary fw-bold py-0"
+                                                disabled
+                                                title="La visualización de mapas está temporalmente deshabilitada."
+                                            >
                                                 <i className="bi bi-map me-1"></i> Mapas en actualización
                                             </button>
                                         </div>
                                     </div>
-                                    <select className="form-select" value={territorioId} onChange={e => setTerritorioId(e.target.value)}>
+                                    <select
+                                        className="form-select"
+                                        value={territorioId}
+                                        onChange={e => setTerritorioId(e.target.value)}
+                                    >
                                         <option value="">Ninguno específico...</option>
                                         {(() => {
                                             const territoriosOrdenados = [...territorios].sort((a, b) => {
@@ -205,7 +329,10 @@ const AdminSalidas = () => {
                                                         <optgroup label="Sugeridos (Hace mucho no se trabajan)">
                                                             {territoriosSugeridos.map(t => (
                                                                 <option key={t.id} value={t.id}>
-                                                                    Territorio {t.numero} - {t.manzanas?.length || 0} manzanas {t.ultimaFechaTrabajada ? `(Última vez: ${new Date(t.ultimaFechaTrabajada).toLocaleDateString()})` : '(Nunca trabajado)'}
+                                                                    Territorio {t.numero} - {t.manzanas?.length || 0} manzanas{' '}
+                                                                    {t.ultimaFechaTrabajada
+                                                                        ? `(Última vez: ${new Date(t.ultimaFechaTrabajada).toLocaleDateString('es-AR')})`
+                                                                        : '(Nunca trabajado)'}
                                                                 </option>
                                                             ))}
                                                         </optgroup>
@@ -214,7 +341,10 @@ const AdminSalidas = () => {
                                                         <optgroup label="Otros Territorios">
                                                             {otrosTerritorios.map(t => (
                                                                 <option key={t.id} value={t.id}>
-                                                                    Territorio {t.numero} - {t.manzanas?.length || 0} manzanas {t.ultimaFechaTrabajada ? `(Última vez: ${new Date(t.ultimaFechaTrabajada).toLocaleDateString()})` : ''}
+                                                                    Territorio {t.numero} - {t.manzanas?.length || 0} manzanas{' '}
+                                                                    {t.ultimaFechaTrabajada
+                                                                        ? `(Última vez: ${new Date(t.ultimaFechaTrabajada).toLocaleDateString('es-AR')})`
+                                                                        : ''}
                                                                 </option>
                                                             ))}
                                                         </optgroup>
@@ -225,7 +355,9 @@ const AdminSalidas = () => {
                                     </select>
                                 </div>
                                 <div className="col-12 text-end">
-                                    <button type="submit" className="btn btn-primary fw-bold px-4">Guardar Salida</button>
+                                    <button type="submit" className="btn btn-primary fw-bold px-4">
+                                        Guardar Salida
+                                    </button>
                                 </div>
                             </form>
                         </div>
@@ -234,31 +366,51 @@ const AdminSalidas = () => {
                     <h5 className="fw-bold mb-3">Programa Armado</h5>
                     <div className="list-group shadow-sm">
                         {salidas.length === 0 ? (
-                            <div className="list-group-item text-center text-muted py-4">No hay salidas programadas.</div>
+                            <div className="list-group-item text-center text-muted py-4">
+                                No hay salidas programadas.
+                            </div>
                         ) : (
-                            salidas.sort((a, b) => a.fecha.localeCompare(b.fecha)).map(s => (
-                                <div key={s.id} className="list-group-item list-group-item-action d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2">
-                                    <div>
-                                        <h6 className="fw-bold mb-1 d-flex flex-wrap align-items-center gap-2">
-                                            <span>{new Date(s.fecha + 'T12:00:00').toLocaleDateString()} a las {s.hora} hs</span>
-                                            <span className="badge bg-primary">{s.grupos || 'Toda la congregación'}</span>
-                                        </h6>
-                                        <div className="small text-muted">
-                                            <i className="bi bi-geo-alt-fill text-danger me-1"></i> {s.puntoEncuentro}
-                                            {s.territorio && <span className="ms-2 badge bg-success"><i className="bi bi-map-fill me-1"></i>Territorio {s.territorio.numero}</span>}
+                            [...salidas]
+                                .sort((a, b) => a.fecha.localeCompare(b.fecha))
+                                .map(s => (
+                                    <div
+                                        key={s.id}
+                                        className="list-group-item list-group-item-action d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2"
+                                    >
+                                        <div>
+                                            <h6 className="fw-bold mb-1 d-flex flex-wrap align-items-center gap-2">
+                                                <span>
+                                                    {new Date(s.fecha + 'T12:00:00').toLocaleDateString('es-AR')} a las {s.hora} hs
+                                                </span>
+                                                <span className="badge bg-primary">
+                                                    {s.grupos || 'Toda la congregación'}
+                                                </span>
+                                            </h6>
+                                            <div className="small text-muted">
+                                                <i className="bi bi-geo-alt-fill text-danger me-1"></i> {s.puntoEncuentro}
+                                                {s.territorio && (
+                                                    <span className="ms-2 badge bg-success">
+                                                        <i className="bi bi-map-fill me-1"></i>Territorio {s.territorio.numero}
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <div className="small text-muted mt-1">
+                                                <i className="bi bi-person-fill text-primary me-1"></i> Conduce: {s.conductor?.nombre}{' '}
+                                                {s.conductor?.apellido}
+                                            </div>
                                         </div>
-                                        <div className="small text-muted mt-1"><i className="bi bi-person-fill text-primary me-1"></i> Conduce: {s.conductor?.nombre} {s.conductor?.apellido}</div>
+                                        <button
+                                            className="btn btn-sm btn-outline-danger"
+                                            onClick={() => borrarSalida(s.id)}
+                                        >
+                                            <i className="bi bi-trash"></i>
+                                        </button>
                                     </div>
-                                    <button className="btn btn-sm btn-outline-danger" onClick={() => borrarSalida(s.id)}>
-                                        <i className="bi bi-trash"></i>
-                                    </button>
-                                </div>
-                            ))
+                                ))
                         )}
                     </div>
                 </div>
             </div>
-
         </div>
     );
 };
