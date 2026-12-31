@@ -16,6 +16,8 @@ const AdminSalidas = () => {
     const [puntoEncuentro, setPuntoEncuentro] = useState('');
     const [conductorId, setConductorId] = useState('');
     const [territorioId, setTerritorioId] = useState('');
+    const [territorio2Id, setTerritorio2Id] = useState('');
+    const [territorio3Id, setTerritorio3Id] = useState('');
     const [grupos, setGrupos] = useState('Toda la congregación');
 
     const Toast = useMemo(() => Swal.mixin({
@@ -100,6 +102,8 @@ const AdminSalidas = () => {
                 conductor: { id: conductorId }
             };
             if (territorioId) body.territorio = { id: territorioId };
+            if (territorio2Id) body.territorio2 = { id: territorio2Id };
+            if (territorio3Id) body.territorio3 = { id: territorio3Id };
 
             const res = await authFetch(`${api}/api/salidas/agregar`, {
                 method: 'POST',
@@ -114,6 +118,8 @@ const AdminSalidas = () => {
             setPuntoEncuentro('');
             setConductorId('');
             setTerritorioId('');
+            setTerritorio2Id('');
+            setTerritorio3Id('');
             setGrupos('Toda la congregación');
             fetchData();
         } catch (e) {
@@ -136,6 +142,46 @@ const AdminSalidas = () => {
             console.error(e);
             Toast.fire({ icon: 'error', title: 'No se pudo borrar la salida' });
         }
+    };
+
+    const renderOpcionesTerritorios = () => {
+        const territoriosOrdenados = [...territorios].sort((a, b) => {
+            if (!a.ultimaFechaTrabajada) return -1;
+            if (!b.ultimaFechaTrabajada) return 1;
+            return new Date(a.ultimaFechaTrabajada) - new Date(b.ultimaFechaTrabajada);
+        });
+        const territoriosSugeridos = territoriosOrdenados.slice(0, 3);
+        const sugeridosIds = territoriosSugeridos.map(t => t.id);
+        const otrosTerritorios = territorios.filter(t => !sugeridosIds.includes(t.id));
+
+        return (
+            <>
+                {territoriosSugeridos.length > 0 && (
+                    <optgroup label="Sugeridos (Hace mucho no se trabajan)">
+                        {territoriosSugeridos.map(t => (
+                            <option key={t.id} value={t.id}>
+                                Territorio {t.numero} - {t.manzanas?.length || 0} manzanas{' '}
+                                {t.ultimaFechaTrabajada
+                                    ? `(Última vez: ${new Date(t.ultimaFechaTrabajada).toLocaleDateString('es-AR')})`
+                                    : '(Nunca trabajado)'}
+                            </option>
+                        ))}
+                    </optgroup>
+                )}
+                {otrosTerritorios.length > 0 && (
+                    <optgroup label="Otros Territorios">
+                        {otrosTerritorios.map(t => (
+                            <option key={t.id} value={t.id}>
+                                Territorio {t.numero} - {t.manzanas?.length || 0} manzanas{' '}
+                                {t.ultimaFechaTrabajada
+                                    ? `(Última vez: ${new Date(t.ultimaFechaTrabajada).toLocaleDateString('es-AR')})`
+                                    : ''}
+                            </option>
+                        ))}
+                    </optgroup>
+                )}
+            </>
+        );
     };
 
     if (loading) {
@@ -291,69 +337,55 @@ const AdminSalidas = () => {
                                         ))}
                                     </select>
                                 </div>
+
                                 <div className="col-md-12">
                                     <div className="d-flex justify-content-between align-items-center mb-1">
                                         <label className="form-label small fw-bold text-success m-0">
-                                            <i className="bi bi-map-fill me-1"></i> Territorio Asignado (Opcional)
+                                            <i className="bi bi-map-fill me-1"></i> Territorios Asignados (Opcionales, hasta 3)
                                         </label>
-                                        <div>
-                                            <button
-                                                type="button"
-                                                className="btn btn-sm btn-outline-secondary fw-bold py-0"
-                                                disabled
-                                                title="La visualización de mapas está temporalmente deshabilitada."
+                                        <button
+                                            type="button"
+                                            className="btn btn-sm btn-outline-secondary fw-bold py-0"
+                                            disabled
+                                            title="La visualización de mapas está temporalmente deshabilitada."
+                                        >
+                                            <i className="bi bi-map me-1"></i> Mapas en actualización
+                                        </button>
+                                    </div>
+                                    <div className="row g-2">
+                                        <div className="col-12 col-md-4">
+                                            <select
+                                                className="form-select"
+                                                value={territorioId}
+                                                onChange={e => setTerritorioId(e.target.value)}
                                             >
-                                                <i className="bi bi-map me-1"></i> Mapas en actualización
-                                            </button>
+                                                <option value="">Territorio 1...</option>
+                                                {renderOpcionesTerritorios()}
+                                            </select>
+                                        </div>
+                                        <div className="col-12 col-md-4">
+                                            <select
+                                                className="form-select"
+                                                value={territorio2Id}
+                                                onChange={e => setTerritorio2Id(e.target.value)}
+                                            >
+                                                <option value="">Territorio 2...</option>
+                                                {renderOpcionesTerritorios()}
+                                            </select>
+                                        </div>
+                                        <div className="col-12 col-md-4">
+                                            <select
+                                                className="form-select"
+                                                value={territorio3Id}
+                                                onChange={e => setTerritorio3Id(e.target.value)}
+                                            >
+                                                <option value="">Territorio 3...</option>
+                                                {renderOpcionesTerritorios()}
+                                            </select>
                                         </div>
                                     </div>
-                                    <select
-                                        className="form-select"
-                                        value={territorioId}
-                                        onChange={e => setTerritorioId(e.target.value)}
-                                    >
-                                        <option value="">Ninguno específico...</option>
-                                        {(() => {
-                                            const territoriosOrdenados = [...territorios].sort((a, b) => {
-                                                if (!a.ultimaFechaTrabajada) return -1;
-                                                if (!b.ultimaFechaTrabajada) return 1;
-                                                return new Date(a.ultimaFechaTrabajada) - new Date(b.ultimaFechaTrabajada);
-                                            });
-                                            const territoriosSugeridos = territoriosOrdenados.slice(0, 3);
-                                            const sugeridosIds = territoriosSugeridos.map(t => t.id);
-                                            const otrosTerritorios = territorios.filter(t => !sugeridosIds.includes(t.id));
-
-                                            return (
-                                                <>
-                                                    {territoriosSugeridos.length > 0 && (
-                                                        <optgroup label="Sugeridos (Hace mucho no se trabajan)">
-                                                            {territoriosSugeridos.map(t => (
-                                                                <option key={t.id} value={t.id}>
-                                                                    Territorio {t.numero} - {t.manzanas?.length || 0} manzanas{' '}
-                                                                    {t.ultimaFechaTrabajada
-                                                                        ? `(Última vez: ${new Date(t.ultimaFechaTrabajada).toLocaleDateString('es-AR')})`
-                                                                        : '(Nunca trabajado)'}
-                                                                </option>
-                                                            ))}
-                                                        </optgroup>
-                                                    )}
-                                                    {otrosTerritorios.length > 0 && (
-                                                        <optgroup label="Otros Territorios">
-                                                            {otrosTerritorios.map(t => (
-                                                                <option key={t.id} value={t.id}>
-                                                                    Territorio {t.numero} - {t.manzanas?.length || 0} manzanas{' '}
-                                                                    {t.ultimaFechaTrabajada
-                                                                        ? `(Última vez: ${new Date(t.ultimaFechaTrabajada).toLocaleDateString('es-AR')})`
-                                                                        : ''}
-                                                                </option>
-                                                            ))}
-                                                        </optgroup>
-                                                    )}
-                                                </>
-                                            );
-                                        })()}
-                                    </select>
                                 </div>
+
                                 <div className="col-12 text-end">
                                     <button type="submit" className="btn btn-primary fw-bold px-4">
                                         Guardar Salida
@@ -386,13 +418,19 @@ const AdminSalidas = () => {
                                                     {s.grupos || 'Toda la congregación'}
                                                 </span>
                                             </h6>
-                                            <div className="small text-muted">
-                                                <i className="bi bi-geo-alt-fill text-danger me-1"></i> {s.puntoEncuentro}
-                                                {s.territorio && (
-                                                    <span className="ms-2 badge bg-success">
-                                                        <i className="bi bi-map-fill me-1"></i>Territorio {s.territorio.numero}
-                                                    </span>
-                                                )}
+                                            <div className="small text-muted d-flex flex-wrap align-items-center gap-1">
+                                                <span>
+                                                    <i className="bi bi-geo-alt-fill text-danger me-1"></i>
+                                                    {s.puntoEncuentro}
+                                                </span>
+                                                {[s.territorio, s.territorio2, s.territorio3]
+                                                    .filter(Boolean)
+                                                    .map((t, idx) => (
+                                                        <span key={`${s.id}-t-${idx}`} className="badge bg-success ms-1">
+                                                            <i className="bi bi-map-fill me-1"></i>
+                                                            Territorio {t.numero}
+                                                        </span>
+                                                    ))}
                                             </div>
                                             <div className="small text-muted mt-1">
                                                 <i className="bi bi-person-fill text-primary me-1"></i> Conduce: {s.conductor?.nombre}{' '}
