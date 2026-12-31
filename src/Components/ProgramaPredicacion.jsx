@@ -212,7 +212,7 @@ const ProgramaPredicacion = () => {
                                                         <button
                                                             key={`${s.id}-t-${idx}`}
                                                             type="button"
-                                                            onClick={() => navigate(`/predicacion-edificios?territorioId=${t.id}`)}
+                                                            onClick={() => navigate(`/edificios?territorioId=${t.id}`)}
                                                             className="btn btn-sm badge bg-success-subtle text-success-emphasis border-0 rounded-pill px-2 py-1"
                                                             title={`Ir a manzanas del Territorio ${t.numero}`}
                                                         >
