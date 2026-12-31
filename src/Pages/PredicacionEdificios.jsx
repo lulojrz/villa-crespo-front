@@ -3,6 +3,7 @@ import Swal from 'sweetalert2';
 import Header from '../Components/Header';
 import { NumerosContext } from '../context/NumerosContext';
 import { AuthContext } from '../context/AuthContext';
+import { useParams } from 'react-router-dom';
 
 const ESTADOS_DPTO = [
     { valor: 'No visitado', label: 'No visitado', icono: 'bi-circle', clase: 'btn-outline-secondary' },
@@ -21,6 +22,7 @@ const PredicacionEdificios = () => {
     } = useContext(NumerosContext);
 
     const { currentUser } = useContext(AuthContext);
+
 
     const esConductor = useMemo(() => {
         const raw =
@@ -58,6 +60,9 @@ const PredicacionEdificios = () => {
 
     const [edificioDetalle, setEdificioDetalle] = useState(null);
     const [loadingDetalleEdificio, setLoadingDetalleEdificio] = useState(false);
+    const [searchParams] = useSearchParams();
+    const territorioIdParam = searchParams.get('territorioId');
+    const yaAbrioPorUrlRef = useRef(false);
 
     // Estado del modal de Bootstrap
     const [dptoModal, setDptoModal] = useState(null);
@@ -91,6 +96,23 @@ const PredicacionEdificios = () => {
             setLoadingManzanas(false);
         }
     }, [api, authFetch]);
+    useEffect(() => {
+    if (
+        !yaAbrioPorUrlRef.current &&
+        territorioIdParam &&
+        listaTerritorios.length > 0
+    ) {
+        const idNum = Number(territorioIdParam);
+        const existe = listaTerritorios.find(t => t.id === idNum);
+        if (existe) {
+            yaAbrioPorUrlRef.current = true;
+            setTerritorioSelId(idNum);
+            setManzanaSelId(null);
+            setEdificioSelId(null);
+            cargarManzanas(idNum);
+        }
+    }
+}, [territorioIdParam, listaTerritorios, cargarManzanas]);
 
     const cargarEdificios = useCallback(async (manzanaId) => {
         if (!manzanaId) {

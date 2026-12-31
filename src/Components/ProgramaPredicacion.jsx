@@ -2,6 +2,7 @@ import React, { useState, useEffect, useContext, useCallback, useMemo } from 're
 import Header from '../Components/Header';
 import { NumerosContext } from '../context/NumerosContext';
 import { AuthContext } from '../context/AuthContext';
+import { useNavigate } from "react-router-dom";
 
 const ProgramaPredicacion = () => {
     const api = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
@@ -13,6 +14,7 @@ const ProgramaPredicacion = () => {
     const [error, setError] = useState(null);
     const [filtro, setFiltro] = useState('proximas'); // proximas | todas
     const [mostrarMapa, setMostrarMapa] = useState(false);
+    const navigate = useNavigate();
 
     const cargarSalidas = useCallback(async () => {
         setLoading(true);
@@ -207,13 +209,17 @@ const ProgramaPredicacion = () => {
                                             {territoriosSalida.length > 0 && (
                                                 <div className="d-flex flex-wrap gap-1 mt-auto pt-2 border-top">
                                                     {territoriosSalida.map((t, idx) => (
-                                                        <span
+                                                        <button
                                                             key={`${s.id}-t-${idx}`}
-                                                            className="badge bg-success-subtle text-success-emphasis rounded-pill"
+                                                            type="button"
+                                                            onClick={() => navigate(`/predicacion-edificios?territorioId=${t.id}`)}
+                                                            className="btn btn-sm badge bg-success-subtle text-success-emphasis border-0 rounded-pill px-2 py-1"
+                                                            title={`Ir a manzanas del Territorio ${t.numero}`}
                                                         >
                                                             <i className="bi bi-map-fill me-1"></i>
                                                             Territorio {t.numero}
-                                                        </span>
+                                                            <i className="bi bi-box-arrow-up-right ms-1" style={{ fontSize: '0.65rem' }}></i>
+                                                        </button>
                                                     ))}
                                                 </div>
                                             )}
