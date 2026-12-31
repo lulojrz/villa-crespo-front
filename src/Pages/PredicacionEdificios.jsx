@@ -3,7 +3,7 @@ import Swal from 'sweetalert2';
 import Header from '../Components/Header';
 import { NumerosContext } from '../context/NumerosContext';
 import { AuthContext } from '../context/AuthContext';
-import { useParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 
 const ESTADOS_DPTO = [
     { valor: 'No visitado', label: 'No visitado', icono: 'bi-circle', clase: 'btn-outline-secondary' },
