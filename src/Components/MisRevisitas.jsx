@@ -64,7 +64,7 @@ const MisRevisitas = () => {
                     tocar: dpto.tocar,
                     observaciones: observaciones.trim(),
                     publicador: { id: usuarioId },
-                    ...(dpto.edificio?.id && { edificio: { id: dpto.edificio.id } })
+                    ...(dpto.edificioId && { edificio: { id: dpto.edificioId } })
                 };
 
                 const res = await authFetch(`${api}/departamentos/editar/${dpto.id}`, {
@@ -111,7 +111,7 @@ const MisRevisitas = () => {
                     tocar: true,
                     observaciones: '',
                     publicador: { id: usuarioId },
-                    ...(dpto.edificio?.id && { edificio: { id: dpto.edificio.id } })
+                    ...(dpto.edificioId && { edificio: { id: dpto.edificioId } })
                 };
 
                 const res = await authFetch(`${api}/departamentos/editar/${dpto.id}`, {
@@ -162,7 +162,7 @@ const MisRevisitas = () => {
                                         <div>
                                             <h5 className="fw-bold m-0 text-body">
                                                 <i className="bi bi-building me-2"></i>
-                                                {r.edificio?.direccion || r.direccionEdificio || 'Edificio'}
+                                                {r.direccionEdificio || r.edificio?.direccion || 'Edificio'}
                                             </h5>
                                             <div className="text-muted small mt-1">
                                                 <i className="bi bi-door-closed me-1"></i> Piso {r.piso} - Dpto {r.letra}
