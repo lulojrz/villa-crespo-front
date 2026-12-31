@@ -209,7 +209,7 @@ const PredicacionEdificios = () => {
                 tocar,
                 observaciones: observacionesForm.trim(),
                 edificio: { id: edificioActual.id },
-                ...(currentUser?.id && { usuario: { id: currentUser.id } })
+                ...(currentUser?.id && { publicador: { id: currentUser.id } })
             };
 
             const res = await authFetch(`${api}/departamentos/editar/${dptoModal.id}`, {
@@ -234,6 +234,7 @@ const PredicacionEdificios = () => {
                                 estado: estadoForm,
                                 tocar,
                                 observaciones: payload.observaciones,
+                                publicador: actualizado.publicador || (currentUser?.id ? currentUser : d.publicador),
                                 ultimaFechaTrabajada: actualizado.ultimaFechaTrabajada || d.ultimaFechaTrabajada
                             }
                             : d
