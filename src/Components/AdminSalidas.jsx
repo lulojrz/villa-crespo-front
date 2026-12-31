@@ -10,6 +10,7 @@ const AdminSalidas = () => {
     const [salidas, setSalidas] = useState([]);
     const [territorios, setTerritorios] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [mostrarMapa, setMostrarMapa] = useState(false);
 
     const [fecha, setFecha] = useState('');
     const [hora, setHora] = useState('');
@@ -365,11 +366,10 @@ const AdminSalidas = () => {
                                         </label>
                                         <button
                                             type="button"
-                                            className="btn btn-sm btn-outline-secondary fw-bold py-0"
-                                            disabled
-                                            title="La visualización de mapas está temporalmente deshabilitada."
+                                            className="btn btn-sm btn-outline-success fw-bold py-0"
+                                            onClick={() => setMostrarMapa(true)}
                                         >
-                                            <i className="bi bi-map me-1"></i> Mapas en actualización
+                                            <i className="bi bi-map me-1"></i> Ver Mapa
                                         </button>
                                     </div>
                                     <div className="row g-2">
@@ -469,7 +469,51 @@ const AdminSalidas = () => {
                     </div>
                 </div>
             </div>
+            {mostrarMapa && (
+    <>
+        <div
+            className="modal-backdrop fade show"
+            onClick={() => setMostrarMapa(false)}
+        ></div>
+        <div
+            className="modal fade show d-block"
+            tabIndex="-1"
+            role="dialog"
+            onClick={() => setMostrarMapa(false)}
+        >
+            <div
+                className="modal-dialog modal-dialog-centered modal-lg modal-fullscreen-sm-down"
+                onClick={(e) => e.stopPropagation()}
+            >
+                <div className="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+                    <div className="modal-header py-2 px-3">
+                        <h6 className="modal-title fw-bold mb-0">
+                            <i className="bi bi-map-fill text-success me-2"></i>
+                            Mapa de Territorios
+                        </h6>
+                        <button
+                            type="button"
+                            className="btn-close"
+                            onClick={() => setMostrarMapa(false)}
+                        ></button>
+                    </div>
+                    <div className="modal-body p-0">
+                        <iframe
+                            src="https://www.google.com/maps/d/embed?mid=1BTjC7zSZfh3oatjxt3VJVsovEp5kV5w"
+                            width="100%"
+                            height="480"
+                            style={{ border: 0, display: 'block' }}
+                            loading="lazy"
+                            title="Mapa de Territorios"
+                        ></iframe>
+                    </div>
+                </div>
+            </div>
         </div>
+    </>
+)}
+        </div>
+        
     );
 };
 
