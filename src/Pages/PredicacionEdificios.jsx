@@ -283,42 +283,48 @@ const PredicacionEdificios = () => {
     };
 
     const toggleCompletadaManzana = async (e, manzana) => {
-        e.stopPropagation(); // Evita entrar a la manzana al tocar el botón
-        if (!esConductor || !territorioActual) return;
+    e.stopPropagation(); // Evita entrar a la manzana al tocar el botón
+    if (!esConductor || !territorioActual) return;
 
-        const nuevoEstado = !manzana.completada;
-        const updated = {
-            ...manzana,
-            completada: nuevoEstado,
-            territorio: { id: territorioActual.id }
-        };
+    const nuevoEstado = !manzana.completada;
 
-        setActualizandoManzanaId(manzana.id);
-        try {
-            const res = await authFetch(`${api}/api/manzanas/editar/${manzana.id}`, {
-                method: 'PUT',
-                body: JSON.stringify(updated)
-            });
-            if (!res.ok) throw new Error('Error al actualizar manzana');
+    setActualizandoManzanaId(manzana.id);
+    try {
+        const res = await authFetch(`${api}/api/manzanas/completada/${manzana.id}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ completada: nuevoEstado })
+        });
+        if (!res.ok) throw new Error('Error al actualizar manzana');
+        const data = await res.json();
 
-            // Actualización local en memoria: 0 requests extra
-            setManzanas(prev =>
-                prev.map(m => (m.id === manzana.id ? { ...m, completada: nuevoEstado } : m))
-            );
+        // Actualización local en memoria: 0 requests extra
+        setManzanas(prev =>
+            prev.map(m =>
+                m.id === manzana.id
+                    ? {
+                        ...m,
+                        completada: data.completada,
+                        ultimaFechaTrabajada: data.ultimaFechaTrabajada ?? m.ultimaFechaTrabajada
+                    }
+                    : m
+            )
+        );
 
-            Toast.fire({
-                icon: 'success',
-                title: nuevoEstado
-                    ? `${manzana.nombre} completada`
-                    : `${manzana.nombre} marcada como pendiente`
-            });
-        } catch (err) {
-            console.error(err);
-            Toast.fire({ icon: 'error', title: 'No se pudo actualizar la manzana' });
-        } finally {
-            setActualizandoManzanaId(null);
-        }
-    };
+        Toast.fire({
+            icon: 'success',
+            title: nuevoEstado
+                ? `${manzana.nombre} completada`
+                : `${manzana.nombre} marcada como pendiente`
+        });
+    } catch (err) {
+        console.error(err);
+        Toast.fire({ icon: 'error', title: 'No se pudo actualizar la manzana' });
+    } finally {
+        setActualizandoManzanaId(null);
+    }
+};
+
+
 
     const badgeClaseEstado = (dpto) => {
         if (dpto.tocar === false || dpto.estado === 'No tocar') return 'bg-danger text-white';
