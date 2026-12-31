@@ -255,17 +255,16 @@ const PredicacionEdificios = () => {
         if (!esConductor) return;
 
         const nuevoEstado = !territorio.completado;
-        const updated = { ...territorio, completado: nuevoEstado };
 
         setActualizandoTerritorioId(territorio.id);
         try {
-            const res = await authFetch(`${api}/api/territorios/editar/${territorio.id}`, {
-                method: 'PUT',
-                body: JSON.stringify(updated)
+            const res = await authFetch(`${api}/api/territorios/completado/${territorio.id}`, {
+                method: 'PATCH',
+                body: JSON.stringify({ completado: nuevoEstado })
             });
             if (!res.ok) throw new Error('Error al actualizar territorio');
 
-            // Refresca la lista del contexto para que se vea reflejado al volver
+            // Refresca la lista del contexto para ver el nuevo estado y fecha
             await cargarTerritorios(true);
 
             Toast.fire({
@@ -549,9 +548,22 @@ const PredicacionEdificios = () => {
                                                         </div>
                                                         <i className="bi bi-chevron-right text-muted"></i>
                                                     </div>
-                                                    <div className="d-flex justify-content-between align-items-center mt-2">
-                                                        <div className="small text-muted">
-                                                            {t.manzanas?.length ?? 0} manzanas
+                                                    <div className="d-flex justify-content-between align-items-end mt-2">
+                                                        <div>
+                                                            <div className="small text-muted">
+                                                                {t.manzanas?.length ?? 0} manzanas
+                                                            </div>
+                                                            {t.ultimaFechaTrabajada && (
+                                                                <small className="text-body-secondary d-block mt-1">
+                                                                    <i className="bi bi-calendar-check me-1"></i>
+                                                                    {t.completado ? 'Completado el ' : 'Última vez: '}
+                                                                    {new Date(t.ultimaFechaTrabajada).toLocaleDateString('es-AR', {
+                                                                        day: '2-digit',
+                                                                        month: '2-digit',
+                                                                        year: 'numeric'
+                                                                    })}
+                                                                </small>
+                                                            )}
                                                         </div>
                                                         {esConductor && (
                                                             <button
