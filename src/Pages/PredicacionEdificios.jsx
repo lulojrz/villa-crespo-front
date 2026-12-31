@@ -60,7 +60,7 @@ const PredicacionEdificios = () => {
 
     const [edificioDetalle, setEdificioDetalle] = useState(null);
     const [loadingDetalleEdificio, setLoadingDetalleEdificio] = useState(false);
-    const [searchParams] = useSearchParams();
+    const [searchParams,setSearchParams] = useSearchParams();
     const territorioIdParam = searchParams.get('territorioId');
     const yaAbrioPorUrlRef = useRef(false);
 
@@ -96,23 +96,7 @@ const PredicacionEdificios = () => {
             setLoadingManzanas(false);
         }
     }, [api, authFetch]);
-    useEffect(() => {
-    if (
-        !yaAbrioPorUrlRef.current &&
-        territorioIdParam &&
-        listaTerritorios.length > 0
-    ) {
-        const idNum = Number(territorioIdParam);
-        const existe = listaTerritorios.find(t => t.id === idNum);
-        if (existe) {
-            yaAbrioPorUrlRef.current = true;
-            setTerritorioSelId(idNum);
-            setManzanaSelId(null);
-            setEdificioSelId(null);
-            cargarManzanas(idNum);
-        }
-    }
-}, [territorioIdParam, listaTerritorios, cargarManzanas]);
+   
 
     const cargarEdificios = useCallback(async (manzanaId) => {
         if (!manzanaId) {
@@ -168,6 +152,23 @@ const PredicacionEdificios = () => {
         if (Array.isArray(territorios?.content)) return territorios.content;
         return [];
     }, [territorios]);
+     useEffect(() => {
+    if (
+        !yaAbrioPorUrlRef.current &&
+        territorioIdParam &&
+        listaTerritorios.length > 0
+    ) {
+        const idNum = Number(territorioIdParam);
+        const existe = listaTerritorios.find(t => t.id === idNum);
+        if (existe) {
+            yaAbrioPorUrlRef.current = true;
+            setTerritorioSelId(idNum);
+            setManzanaSelId(null);
+            setEdificioSelId(null);
+            cargarManzanas(idNum);
+        }
+    }
+}, [territorioIdParam, listaTerritorios, cargarManzanas]);
 
     const territorioActual = useMemo(
         () => listaTerritorios.find(t => t.id === territorioSelId) || null,
@@ -355,16 +356,17 @@ const PredicacionEdificios = () => {
         return 'bg-body-tertiary text-body border';
     };
 
-    const irATerritorios = () => {
-        setTerritorioSelId(null);
-        setManzanaSelId(null);
-        setEdificioSelId(null);
-        setManzanas([]);
-        setEdificios([]);
-        setEdificioDetalle(null);
-        setDptoModal(null);
-        setBusqueda('');
-    };
+   const irATerritorios = () => {
+    setTerritorioSelId(null);
+    setManzanaSelId(null);
+    setEdificioSelId(null);
+    setManzanas([]);
+    setEdificios([]);
+    setEdificioDetalle(null);
+    setDptoModal(null);
+    setBusqueda('');
+    setSearchParams({}, { replace: true });
+};
 
     const irAManzanas = () => {
         setManzanaSelId(null);
