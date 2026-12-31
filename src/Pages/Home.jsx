@@ -32,36 +32,9 @@ const Home = () => {
   const tieneAccesoAdmin = puedeAdministrar(privilegio, asignacion);
 
   const [proximoTurno, setProximoTurno] = useState(null);
+  const [proximaSalida, setProximaSalida] = useState(null);
 
-  useEffect(() => {
-    if (!isAuthenticated || !usuarioActual) {
-      setProximoTurno(null);
-      return;
-    }
-
-    let activo = true;
-    const cargarProximoTurno = async () => {
-      try {
-        const res = await authFetch(
-          `${API}/api/turnos/proximo?usuario=${encodeURIComponent(usuarioActual)}`
-        );
-        if (!activo) return;
-        if (res.status === 204) {
-          setProximoTurno(null);
-          return;
-        }
-        const data = await res.json();
-        setProximoTurno(data || null);
-      } catch (err) {
-        if (activo) setProximoTurno(null);
-      }
-    };
-
-    cargarProximoTurno();
-    return () => {
-      activo = false;
-    };
-  }, [isAuthenticated, usuarioActual, authFetch]);
+ 
 
   const formatearFechaTurno = (fechaStr) => {
     if (!fechaStr) return '';
@@ -75,14 +48,62 @@ const Home = () => {
 
   const companerosTurno = proximoTurno
     ? [
-        proximoTurno.publicador1,
-        proximoTurno.publicador2,
-        proximoTurno.publicador3,
-        proximoTurno.publicador4
-      ]
-        .filter(Boolean)
-        .filter(p => p.usuario?.toLowerCase() !== usuarioActual.toLowerCase())
+      proximoTurno.publicador1,
+      proximoTurno.publicador2,
+      proximoTurno.publicador3,
+      proximoTurno.publicador4
+    ]
+      .filter(Boolean)
+      .filter(p => p.usuario?.toLowerCase() !== usuarioActual.toLowerCase())
     : [];
+
+  const territoriosSalida = proximaSalida
+    ? [proximaSalida.territorio, proximaSalida.territorio2, proximaSalida.territorio3].filter(Boolean)
+    : [];
+
+  useEffect(() => {
+    if (!isAuthenticated || !usuarioActual) {
+      setProximoTurno(null);
+      setProximaSalida(null);
+      return;
+    }
+
+    let activo = true;
+    const cargarProximos = async () => {
+      try {
+        const [resTurno, resSalida] = await Promise.all([
+          authFetch(`${API}/api/turnos/proximo?usuario=${encodeURIComponent(usuarioActual)}`),
+          authFetch(`${API}/api/salidas/mia`)
+        ]);
+
+        if (!activo) return;
+
+        if (resTurno.status === 204 || !resTurno.ok) {
+          setProximoTurno(null);
+        } else {
+          const dataTurno = await resTurno.json();
+          setProximoTurno(dataTurno || null);
+        }
+
+        if (resSalida.status === 204 || !resSalida.ok) {
+          setProximaSalida(null);
+        } else {
+          const dataSalida = await resSalida.json();
+          setProximaSalida(dataSalida || null);
+        }
+      } catch (err) {
+        if (activo) {
+          setProximoTurno(null);
+          setProximaSalida(null);
+        }
+      }
+    };
+
+    cargarProximos();
+    return () => {
+      activo = false;
+    };
+  }, [isAuthenticated, usuarioActual, authFetch]);
 
   return (
     <>
@@ -165,6 +186,49 @@ const Home = () => {
                     className="btn btn-outline-primary rounded-pill btn-sm px-3 fw-semibold flex-shrink-0 align-self-start align-self-sm-center"
                   >
                     Ver turnos
+                  </Link>
+                </div>
+              </div>
+            )}
+            {/* Tarjeta: Tu próxima salida */}
+            {proximaSalida && (
+              <div className="card border-0 shadow-sm rounded-4 mb-4 bg-body border-start border-4 border-success">
+                <div className="card-body p-3 p-md-4 d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-success fw-bold text-uppercase mb-1" style={{ fontSize: '0.75rem', letterSpacing: '0.8px' }}>
+                      <i className="bi bi-calendar-range-fill me-1"></i>
+                      Tu próxima salida (conducís vos)
+                    </div>
+                    <h5 className="fw-bold text-body mb-1 text-capitalize">
+                      {formatearFechaTurno(proximaSalida.fecha)} · {String(proximaSalida.hora || '').slice(0, 5)} hs
+                    </h5>
+                    <div className="small text-body-secondary">
+                      <i className="bi bi-geo-alt-fill text-danger me-1"></i>
+                      <strong>{proximaSalida.puntoEncuentro}</strong>
+                      {proximaSalida.grupos ? ` · ${proximaSalida.grupos}` : ''}
+                    </div>
+                    {territoriosSalida.length > 0 && (
+                      <div className="d-flex flex-wrap gap-1 mt-2">
+                        {territoriosSalida.map((t, idx) => (
+                          <Link
+                            key={`${proximaSalida.id}-t-${idx}`}
+                            to={`/edificios?territorioId=${t.id}`}
+                            className="badge bg-success-subtle text-success-emphasis text-decoration-none rounded-pill px-2 py-1"
+                            title={`Ir a manzanas del Territorio ${t.numero}`}
+                          >
+                            <i className="bi bi-map-fill me-1"></i>
+                            Territorio {t.numero}
+                            <i className="bi bi-box-arrow-up-right ms-1" style={{ fontSize: '0.65rem' }}></i>
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <Link
+                    to="/programa"
+                    className="btn btn-outline-success rounded-pill btn-sm px-3 fw-semibold flex-shrink-0 align-self-start align-self-sm-center"
+                  >
+                    Ver programa
                   </Link>
                 </div>
               </div>
