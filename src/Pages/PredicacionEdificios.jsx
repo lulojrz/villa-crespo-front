@@ -23,20 +23,20 @@ const PredicacionEdificios = () => {
     const { currentUser } = useContext(AuthContext);
 
     const esConductor = useMemo(() => {
-    const raw =
-        currentUser?.conductor ??
-        currentUser?.esConductor ??
-        (() => {
-            try {
-                const u = JSON.parse(localStorage.getItem('userData') || 'null');
-                return u?.conductor ?? u?.esConductor;
-            } catch {
-                return false;
-            }
-        })();
+        const raw =
+            currentUser?.conductor ??
+            currentUser?.esConductor ??
+            (() => {
+                try {
+                    const u = JSON.parse(localStorage.getItem('userData') || 'null');
+                    return u?.conductor ?? u?.esConductor;
+                } catch {
+                    return false;
+                }
+            })();
 
-    return raw === true || raw === 'true' || raw === 1;
-}, [currentUser ]);
+        return raw === true || raw === 'true' || raw === 1;
+    }, [currentUser]);
 
     const api = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
@@ -208,7 +208,8 @@ const PredicacionEdificios = () => {
                 estado: estadoForm,
                 tocar,
                 observaciones: observacionesForm.trim(),
-                edificio: { id: edificioActual.id }
+                edificio: { id: edificioActual.id },
+                ...(currentUser?.id && { usuario: { id: currentUser.id } })
             };
 
             const res = await authFetch(`${api}/departamentos/editar/${dptoModal.id}`, {
