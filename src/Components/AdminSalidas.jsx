@@ -19,6 +19,7 @@ const AdminSalidas = () => {
     const [territorio2Id, setTerritorio2Id] = useState('');
     const [territorio3Id, setTerritorio3Id] = useState('');
     const [grupos, setGrupos] = useState('Toda la congregación');
+    const [conductores, setConductores] = useState([]);
 
     const Toast = useMemo(() => Swal.mixin({
         toast: true,
@@ -38,23 +39,42 @@ const AdminSalidas = () => {
     const fetchData = useCallback(async () => {
         setLoading(true);
         try {
-            const [resDisp, resSalidas, resTerr] = await Promise.all([
+            const [resDisp, resConductores, resSalidas, resTerr] = await Promise.all([
+                authFetch(`${api}/api/salidas/disponibilidades/todas`),
                 authFetch(`${api}/usuarios/conductores`),
                 authFetch(`${api}/api/salidas/traer`),
                 authFetch(`${api}/api/territorios/traer?page=0&size=100`)
             ]);
 
+            let listaDisp = [];
             if (resDisp.ok) {
                 const dataDisp = await resDisp.json();
-                setDisponibilidades(
-                    Array.isArray(dataDisp)
-                        ? dataDisp
-                        : Array.isArray(dataDisp?.content) ? dataDisp.content : []
-                );
+                listaDisp = Array.isArray(dataDisp)
+                    ? dataDisp
+                    : Array.isArray(dataDisp?.content) ? dataDisp.content : [];
             } else {
                 console.error('Error disponibilidades:', resDisp.status);
-                setDisponibilidades([]);
             }
+
+            let listaCond = [];
+            if (resConductores.ok) {
+                const dataCond = await resConductores.json();
+                listaCond = Array.isArray(dataCond)
+                    ? dataCond
+                    : Array.isArray(dataCond?.content) ? dataCond.content : [];
+            } else {
+                console.error('Error conductores:', resConductores.status);
+            }
+            setConductores(listaCond);
+
+            // Cruzar disponibilidades con los datos del conductor en una sola pasada
+            const conductoresMap = new Map(listaCond.map(c => [c.id, c]));
+            setDisponibilidades(
+                listaDisp.map(d => ({
+                    ...d,
+                    conductor: conductoresMap.get(d.usuarioId) || null
+                }))
+            );
 
             if (resSalidas.ok) {
                 const dataSal = await resSalidas.json();
@@ -330,9 +350,9 @@ const AdminSalidas = () => {
                                         onChange={e => setConductorId(e.target.value)}
                                     >
                                         <option value="">Seleccione...</option>
-                                        {disponibilidades.map(d => (
-                                            <option key={d.id} value={d.usuarioId}>
-                                                {d.nombreCompleto} ({d.diaSemana} {d.hora}hs)
+                                        {conductores.map(c => (
+                                            <option key={c.id} value={c.id}>
+                                                {c.nombre} {c.apellido}
                                             </option>
                                         ))}
                                     </select>
