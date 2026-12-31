@@ -283,46 +283,46 @@ const PredicacionEdificios = () => {
     };
 
     const toggleCompletadaManzana = async (e, manzana) => {
-    e.stopPropagation(); // Evita entrar a la manzana al tocar el botón
-    if (!esConductor || !territorioActual) return;
+        e.stopPropagation(); // Evita entrar a la manzana al tocar el botón
+        if (!esConductor || !territorioActual) return;
 
-    const nuevoEstado = !manzana.completada;
+        const nuevoEstado = !manzana.completada;
 
-    setActualizandoManzanaId(manzana.id);
-    try {
-        const res = await authFetch(`${api}/api/manzanas/completada/${manzana.id}`, {
-            method: 'PATCH',
-            body: JSON.stringify({ completada: nuevoEstado })
-        });
-        if (!res.ok) throw new Error('Error al actualizar manzana');
-        const data = await res.json();
+        setActualizandoManzanaId(manzana.id);
+        try {
+            const res = await authFetch(`${api}/api/manzanas/completada/${manzana.id}`, {
+                method: 'PATCH',
+                body: JSON.stringify({ completada: nuevoEstado })
+            });
+            if (!res.ok) throw new Error('Error al actualizar manzana');
+            const data = await res.json();
 
-        // Actualización local en memoria: 0 requests extra
-        setManzanas(prev =>
-            prev.map(m =>
-                m.id === manzana.id
-                    ? {
-                        ...m,
-                        completada: data.completada,
-                        ultimaFechaTrabajada: data.ultimaFechaTrabajada ?? m.ultimaFechaTrabajada
-                    }
-                    : m
-            )
-        );
+            // Actualización local en memoria: 0 requests extra
+            setManzanas(prev =>
+                prev.map(m =>
+                    m.id === manzana.id
+                        ? {
+                            ...m,
+                            completada: data.completada,
+                            ultimaFechaTrabajada: data.ultimaFechaTrabajada ?? m.ultimaFechaTrabajada
+                        }
+                        : m
+                )
+            );
 
-        Toast.fire({
-            icon: 'success',
-            title: nuevoEstado
-                ? `${manzana.nombre} completada`
-                : `${manzana.nombre} marcada como pendiente`
-        });
-    } catch (err) {
-        console.error(err);
-        Toast.fire({ icon: 'error', title: 'No se pudo actualizar la manzana' });
-    } finally {
-        setActualizandoManzanaId(null);
-    }
-};
+            Toast.fire({
+                icon: 'success',
+                title: nuevoEstado
+                    ? `${manzana.nombre} completada`
+                    : `${manzana.nombre} marcada como pendiente`
+            });
+        } catch (err) {
+            console.error(err);
+            Toast.fire({ icon: 'error', title: 'No se pudo actualizar la manzana' });
+        } finally {
+            setActualizandoManzanaId(null);
+        }
+    };
 
 
 
@@ -624,13 +624,27 @@ const PredicacionEdificios = () => {
                                                                 {m.cantidadEdificios ?? m.edificios?.length ?? 0} edificios
                                                             </span>
                                                         </div>
+
                                                         <div className="d-flex justify-content-between align-items-end gap-2 mt-2">
-                                                            <p className="small text-muted mb-0 text-break">
-                                                                <i className="bi bi-signpost-2 me-1"></i>
-                                                                {[m.calleNorte, m.calleSur, m.calleEste, m.calleOeste]
-                                                                    .filter(Boolean)
-                                                                    .join(' · ') || 'Calles no especificadas'}
-                                                            </p>
+                                                            <div>
+                                                                <p className="small text-muted mb-0 text-break">
+                                                                    <i className="bi bi-signpost-2 me-1"></i>
+                                                                    {[m.calleNorte, m.calleSur, m.calleEste, m.calleOeste]
+                                                                        .filter(Boolean)
+                                                                        .join(' · ') || 'Calles no especificadas'}
+                                                                </p>
+                                                                {m.ultimaFechaTrabajada && (
+                                                                    <small className="text-body-secondary d-block mt-1">
+                                                                        <i className="bi bi-calendar-check me-1"></i>
+                                                                        {m.completada ? 'Completada el ' : 'Última vez: '}
+                                                                        {new Date(m.ultimaFechaTrabajada).toLocaleDateString('es-AR', {
+                                                                            day: '2-digit',
+                                                                            month: '2-digit',
+                                                                            year: 'numeric'
+                                                                        })}
+                                                                    </small>
+                                                                )}
+                                                            </div>
                                                             {esConductor && (
                                                                 <button
                                                                     type="button"
