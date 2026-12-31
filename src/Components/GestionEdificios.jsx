@@ -116,21 +116,31 @@ const GestionEdificios = () => {
         }
     };
 
-    const editarAsignacion = async (territorio, asignadoAId) => {
-        const usuarioAsignado = usuarios.find(u => u.id === parseInt(asignadoAId, 10));
-        const updated = { ...territorio, asignadoA: usuarioAsignado || null };
-        try {
-            await authFetch(`${api}/api/territorios/editar/${territorio.id}`, {
-                method: 'PUT',
-                body: JSON.stringify(updated)
-            });
-            Toast.fire({ icon: 'success', title: 'Asignación actualizada' });
-            fetchData();
-        } catch (e) {
-            console.error(e);
-            Toast.fire({ icon: 'error', title: 'Error al actualizar' });
-        }
-    };
+   const editarAsignacion = async (territorio, asignadoAId) => {
+    const usuarioId = asignadoAId ? parseInt(asignadoAId, 10) : null;
+    try {
+        const res = await authFetch(`${api}/api/territorios/asignar/${territorio.id}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ usuarioId })
+        });
+        if (!res.ok) throw new Error('Error al actualizar asignación');
+        const data = await res.json();
+
+        // Actualización local en memoria: 0 requests extra
+        setTerritorios(prev =>
+            prev.map(t =>
+                t.id === territorio.id
+                    ? { ...t, asignadoA: data.asignadoA ?? null }
+                    : t
+            )
+        );
+
+        Toast.fire({ icon: 'success', title: 'Asignación actualizada' });
+    } catch (e) {
+        console.error(e);
+        Toast.fire({ icon: 'error', title: 'Error al actualizar la asignación' });
+    }
+};
 
     const borrarTerritorio = async (id) => {
         const result = await Swal.fire({
